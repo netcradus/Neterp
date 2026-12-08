@@ -1,0 +1,2985 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Netryx</title>
+<link rel="icon" href="/assets/netryx/images/netryx-icon-512.png">
+
+<style>
+:root{
+  --or:#FD7004;
+  --bg:#f4f4f2;
+  --card:#fff;
+  --ink:#16161a;
+  --mute:#6b6b73;
+  --line:#e4e4e0;
+  --deck:#141416
+}
+
+html[data-theme=dark]{
+  --bg:#0b0b0c;
+  --card:#161618;
+  --ink:#f1f1f2;
+  --mute:#9a9aa3;
+  --line:#26262a;
+  --deck:#1c1c1f
+}
+
+*{
+  box-sizing:border-box;
+  margin:0
+}
+
+body{
+  font:14px/1.45 Inter,system-ui,"Segoe UI",sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  display:flex;
+  min-height:100vh
+}
+
+a{
+  color:inherit;
+  text-decoration:none
+}
+
+aside{
+  width:280px;
+  flex:none;
+  background:#0f0f10;
+  color:#cfcfd4;
+  padding:18px 12px;
+  position:sticky;
+  top:0;
+  height:100vh;
+  overflow:auto
+}
+
+.brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:0 8px 14px;
+  font-weight:700;
+  font-size:18px;
+  color:#fff
+}
+
+.brand img{
+  width:32px;
+  height:32px
+}
+
+.lbl{
+  font-size:12px;
+  color:#7d7d86;
+  margin:14px 8px 6px
+}
+
+aside a,
+aside summary{
+  display:block;
+  padding:8px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  list-style:none
+}
+
+aside summary::after{
+  content:"\203A";
+  float:right
+}
+
+aside a:hover,
+aside summary:hover{
+  background:#1c1c1f;
+  color:#fff
+}
+
+aside a.on{
+  background:rgba(253,112,4,.16);
+  color:#ff9a4d
+}
+
+aside details>div{
+  margin-left:12px;
+  padding-left:8px;
+  border-left:1px solid #26262a
+}
+
+aside details>div a{
+  font-size:13px;
+  padding:6px 10px
+}
+
+.bd{
+  background:rgba(253,112,4,.2);
+  color:#ff9a4d;
+  border-radius:9px;
+  padding:0 6px;
+  font-size:10px;
+  margin-left:4px
+}
+
+.sm{
+  margin-top:18px;
+  background:#1a1a1d;
+  border-radius:10px;
+  padding:12px;
+  font-size:12px
+}
+
+.sm b{
+  display:block;
+  font-size:14px;
+  color:#fff;
+  margin:2px 0 6px
+}
+
+.bar{
+  height:6px;
+  background:#2c2c30;
+  border-radius:9px;
+  overflow:hidden;
+  margin-bottom:8px
+}
+
+.bar i{
+  display:block;
+  height:100%;
+  background:var(--or)
+}
+
+.main{
+  flex:1;
+  min-width:0
+}
+
+header{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:12px 24px;
+  background:var(--card);
+  border-bottom:1px solid var(--line);
+  position:sticky;
+  top:0;
+  z-index:5
+}
+
+.in,
+.btn{
+  padding:8px 12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--card);
+  color:var(--ink);
+  font:inherit
+}
+
+.btn{
+  cursor:pointer
+}
+
+.btn.pri{
+  background:var(--or);
+  border-color:var(--or);
+  color:#fff;
+  font-weight:600
+}
+
+.in{
+  width:100%;
+  background:var(--bg);
+  margin:4px 0 10px
+}
+
+#q{
+  flex:1;
+  max-width:340px;
+  width:auto;
+  margin:0
+}
+
+.qw{
+  position:relative
+}
+
+.dd{
+  display:none;
+  position:absolute;
+  top:44px;
+  left:0;
+  min-width:230px;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:6px;
+  z-index:9
+}
+
+.dd.r{
+  left:auto;
+  right:0
+}
+
+.dd.open{
+  display:block
+}
+
+.dd a{
+  display:block;
+  padding:8px 10px;
+  border-radius:6px;
+  cursor:pointer
+}
+
+.dd a:hover{
+  background:var(--bg)
+}
+
+.dd hr{
+  border:0;
+  border-top:1px solid var(--line);
+  margin:6px 0
+}
+
+.pf{
+  padding:10px;
+  background:var(--deck);
+  color:#fff;
+  border-radius:8px;
+  margin-bottom:6px
+}
+
+.cnt{
+  background:#e5484d;
+  color:#fff;
+  border-radius:9px;
+  font-size:11px;
+  padding:0 6px;
+  margin-left:4px
+}
+
+.ava{
+  width:36px;
+  height:36px;
+  border-radius:50%;
+  padding:0;
+  font-weight:700
+}
+
+.sp{
+  flex:1
+}
+
+.page{
+  padding:24px;
+  max-width:1200px
+}
+
+.crumb{
+  color:var(--mute);
+  font-size:13px
+}
+
+h1{
+  font-size:24px;
+  margin:4px 0 2px
+}
+
+.tag{
+  margin-left:8px;
+  padding:2px 10px;
+  border-radius:99px;
+  background:rgba(253,112,4,.14);
+  color:var(--or);
+  font-size:12px
+}
+
+.deck{
+  margin-top:16px;
+  background:var(--deck);
+  color:#f1f1f2;
+  border-radius:16px;
+  padding:22px;
+  display:grid;
+  grid-template-columns:170px 1fr 240px;
+  gap:20px;
+  border-top:3px solid var(--or)
+}
+
+.ring{
+  text-align:center
+}
+
+.ring b{
+  font-size:32px;
+  display:block;
+  margin-top:-86px;
+  position:relative
+}
+
+.ring span{
+  display:block;
+  margin-top:56px;
+  color:#b9b9c0;
+  font-size:13px
+}
+
+.kpis{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px
+}
+
+.k{
+  background:#232326;
+  border-radius:10px;
+  padding:12px
+}
+
+.k small{
+  color:#a4a4ad
+}
+
+.k b{
+  display:block;
+  font-size:20px
+}
+
+.card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:16px;
+  margin-top:14px
+}
+
+.tl{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(170px,1fr));
+  gap:12px;
+  margin-top:14px
+}
+
+.tl .card{
+  margin:0;
+  cursor:pointer
+}
+
+.tl .card:hover{
+  border-color:var(--or)
+}
+
+.module-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+  gap:12px;
+  margin-top:18px
+}
+
+.module-card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:15px;
+  cursor:pointer
+}
+
+.module-card:hover{
+  border-color:var(--or);
+  color:var(--or)
+}
+
+.module-card b{
+  display:block;
+  margin-bottom:5px
+}
+
+table{
+  width:100%;
+  border-collapse:collapse
+}
+
+th,
+td{
+  text-align:left;
+  padding:9px 6px;
+  border-top:1px solid var(--line)
+}
+
+th{
+  color:var(--mute);
+  font-weight:500;
+  border:0
+}
+
+.md{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.55);
+  z-index:30;
+  place-items:center
+}
+
+.md.open{
+  display:grid
+}
+
+.mb{
+  background:var(--card);
+  padding:22px;
+  border-radius:14px;
+  width:min(580px,92vw);
+  max-height:90vh;
+  overflow:auto
+}
+
+.g2{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0 12px
+}
+
+.cb{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:4px;
+  margin-bottom:12px;
+  font-size:13px
+}
+
+#t{
+  position:fixed;
+  bottom:20px;
+  right:20px;
+  background:#111;
+  color:#fff;
+  padding:10px 14px;
+  border-radius:10px;
+  display:none;
+  z-index:40
+}
+
+@media(max-width:1000px){
+  .deck{
+    grid-template-columns:1fr
+  }
+
+  aside{
+    display:none
+  }
+}
+</style>
+</head>
+
+<body>
+
+<aside>
+  <div class="brand">
+    <img src="/assets/netryx/images/netryx-icon-512.png" alt="">
+    Netryx
+  </div>
+
+  <div id="nav"></div>
+
+  <div class="sm" id="sm">
+    Storage
+    <b>0.6 of 5 GB used</b>
+    <div class="bar">
+      <i style="width:12%"></i>
+    </div>
+    <a href="#" style="color:#ff9a4d;padding:0">Upgrade plan</a>
+  </div>
+</aside>
+
+<div class="main">
+
+<header>
+
+  <input
+    class="in"
+    id="q"
+    placeholder="Search menu (Ctrl+K)"
+  >
+
+  <div class="qw">
+    <button class="btn pri" id="qc">+ Quick Create</button>
+    <div class="dd" id="qm"></div>
+  </div>
+
+  <span class="sp"></span>
+
+  <select class="btn" id="sx"></select>
+
+  <select class="btn" id="rl"></select>
+
+  <button class="btn" id="th">Dark</button>
+
+
+  <div class="qw">
+    <button class="btn" id="bl" title="Notifications">🔔</button>
+    <div class="dd r" id="nm"></div>
+  </div>
+
+  <div class="qw">
+    <button class="btn ava" id="pb">N</button>
+    <div class="dd r" id="pm"></div>
+  </div>
+
+</header>
+
+<div class="page" id="pg"></div>
+
+</div>
+
+<div class="md" id="md">
+  <div class="mb" id="mb"></div>
+</div>
+
+<div id="t"></div>
+
+<script>
+
+/* =========================================================
+   PLANS
+========================================================= */
+
+var PL={
+  Starter:[3,2],
+  Medium:[10,5],
+  Premium:[50,10],
+  Enterprise:["",""]
+};
+
+
+/* =========================================================
+   ALL 20 NETRYX SECTORS
+========================================================= */
+
+var SECTORS={
+
+  "E-Commerce":[
+    "Dashboard",
+    "Products",
+    "Customers",
+    "Orders",
+    "Payments",
+    "Returns",
+    "Inventory"
+  ],
+
+  "Retail":[
+    "Dashboard",
+    "Products",
+    "Customers",
+    "Sales",
+    "Inventory"
+  ],
+
+  "Finance & Accounting":[
+    "Dashboard",
+    "Accounts",
+    "Invoices",
+    "Expenses",
+    "Payments",
+    "Reports"
+  ],
+
+  "Banking & Payments":[
+    "Dashboard",
+    "Bank Accounts",
+    "Transactions",
+    "Reconciliation",
+    "Payments"
+  ],
+
+  "Sales & CRM":[
+    "Dashboard",
+    "Leads",
+    "Opportunities",
+    "Customers",
+    "Sales"
+  ],
+
+  "Purchasing & Procurement":[
+    "Dashboard",
+    "Suppliers",
+    "Purchase Requests",
+    "Purchase Orders",
+    "Goods Receipt",
+    "Payments"
+  ],
+
+  "Inventory & Warehouse":[
+    "Dashboard",
+    "Products",
+    "Warehouses",
+    "Stock",
+    "Receiving & Dispatch"
+  ],
+
+  "Real Estate":[
+    "Dashboard",
+    "Properties",
+    "Units",
+    "Tenants",
+    "Leases",
+    "Maintenance"
+  ],
+
+  "Hospital / Healthcare":[
+    "Dashboard",
+    "Patients",
+    "Doctors",
+    "Appointments",
+    "Admissions",
+    "Billing"
+  ],
+
+  "School / Education":[
+    "Dashboard",
+    "Students",
+    "Teachers",
+    "Classes",
+    "Attendance",
+    "Fees",
+    "Exams"
+  ],
+
+  "Restaurant / Food Service":[
+    "Dashboard",
+    "Menu",
+    "Tables",
+    "Orders",
+    "Kitchen",
+    "Billing"
+  ],
+
+  "Food Delivery":[
+    "Dashboard",
+    "Restaurants",
+    "Customers",
+    "Orders",
+    "Delivery",
+    "Delivery Partners"
+  ],
+
+  "Travel & Tourism":[
+    "Dashboard",
+    "Packages",
+    "Hotels",
+    "Transport",
+    "Bookings",
+    "Customers"
+  ],
+
+  "Booking & Reservations":[
+    "Dashboard",
+    "Services",
+    "Availability",
+    "Customers",
+    "Reservations",
+    "Payments"
+  ],
+
+  "Enterprise / Corporate":[
+    "Dashboard",
+    "Companies & Branches",
+    "Employees",
+    "Projects",
+    "Assets",
+    "Expenses"
+  ],
+
+  "HR & Payroll":[
+    "Dashboard",
+    "Employees",
+    "Attendance",
+    "Leave",
+    "Payroll"
+  ],
+
+  "Logistics & Transportation":[
+    "Dashboard",
+    "Shipments",
+    "Vehicles",
+    "Drivers",
+    "Routes",
+    "Tracking"
+  ],
+
+  "Manufacturing":[
+    "Dashboard",
+    "Products",
+    "Bill of Materials",
+    "Production",
+    "Quality Control",
+    "Inventory"
+  ],
+
+  "Construction":[
+    "Dashboard",
+    "Projects",
+    "Sites",
+    "Contractors",
+    "Materials",
+    "Expenses"
+  ],
+
+  "Hospitality / Hotels":[
+    "Dashboard",
+    "Rooms",
+    "Guests",
+    "Reservations",
+    "Housekeeping",
+    "Billing"
+  ]
+
+};
+
+var SEC=Object.keys(SECTORS);
+
+
+/* =========================================================
+   MAIN PANELS
+========================================================= */
+
+var PN=[
+  "Dashboard",
+  "User",
+  "Chat",
+  "Email",
+  "Calendar",
+  "To Do",
+  "Kanban Board",
+  "Task",
+  "Event",
+  "Layout",
+  "Workflow & Approvals"
+];
+
+
+/* =========================================================
+   SUPER ADMIN
+========================================================= */
+
+var SA=[
+  ["Tenants","tenants"],
+  ["Plans","plans"],
+  ["Billing","billing"]
+];
+
+
+/* =========================================================
+   SAMPLE TENANTS
+========================================================= */
+
+var T=[
+  {
+    n:"Sunrise Travels",
+    d:"sunrise.netryx.app",
+    p:"Medium",
+    s:"Travel & Tourism",
+    u:[3,10],
+    g:[1.2,5],
+    a:"Neha Rao",
+    e:"neha@sunrise.com",
+    x:"2027-11-30",
+    st:"Active"
+  },
+  {
+    n:"Spice Kitchen",
+    d:"spice.netryx.app",
+    p:"Starter",
+    s:"Restaurant / Food Service",
+    u:[2,3],
+    g:[0.4,2],
+    a:"Vikram Shah",
+    e:"vik@spice.com",
+    x:"2027-06-30",
+    st:"Active"
+  }
+];
+
+
+/* =========================================================
+   SAMPLE USERS
+========================================================= */
+
+var U=[
+  {
+    n:"Neha Rao",
+    e:"neha@sunrise.com",
+    r:"Admin",
+    ph:"98xxxxxx01",
+    ds:"Owner",
+    p:PN.slice()
+  },
+  {
+    n:"Riya Sharma",
+    e:"riya@sunrise.com",
+    r:"Sales Head",
+    ph:"98xxxxxx02",
+    ds:"Sales",
+    p:[
+      "Dashboard",
+      "Calendar",
+      "To Do",
+      "Email",
+      "Files",
+      "Workflow and Approvals"
+    ]
+  },
+  {
+    n:"Arjun Mehta",
+    e:"arjun@sunrise.com",
+    r:"Staff",
+    ph:"98xxxxxx03",
+    ds:"Booking agent",
+    p:[
+      "Dashboard",
+      "Calendar",
+      "To Do",
+      "Files"
+    ]
+  }
+];
+
+
+/* =========================================================
+   GLOBAL STATE
+========================================================= */
+
+var LIM=10;
+
+var SUB="Travel & Tourism";
+
+var login="super";
+
+var role="super";
+
+var view="home";
+
+var title="Super Admin Dashboard";
+
+var currentSector="";
+
+var currentModule="";
+
+var $=function(i){
+  return document.getElementById(i)
+};
+
+var nav=$("nav");
+
+var q=$("q");
+
+
+/* =========================================================
+   SIDEBAR LINK
+========================================================= */
+
+function lk(a){
+
+  return '<a href="#" '+
+    'data-v="'+a[1]+'" '+
+    'data-t="'+a[0]+'" '+
+    'data-k="'+a[0].toLowerCase()+'" '+
+    (a[3]?'data-sector="'+a[3]+'" ':'')+
+    (a[4]?'data-module="'+a[4]+'" ':'')+
+    (a[0]===title?'class="on"':'')+
+    '>'+
+    a[0]+
+    (a[2]?
+      '<small class="bd">'+a[2]+'</small>'
+      :"")+
+    '</a>';
+
+}
+
+
+/* =========================================================
+   SIDEBAR GROUP
+========================================================= */
+
+function grp(t,it,o){
+
+  return '<details'+
+    (o?' open data-o="1"':'')+
+    '>'+
+    '<summary>'+t+'</summary>'+
+    '<div>'+
+    it.map(lk).join("")+
+    '</div>'+
+    '</details>';
+
+}
+
+
+/* =========================================================
+   STAFF PERMISSION CHECK
+========================================================= */
+
+function ok(n){
+
+  return role!=="staff" ||
+    U[2].p.indexOf(n)>-1;
+
+}
+
+
+/* =========================================================
+   BUILD SIDEBAR
+========================================================= */
+
+function build(){
+
+  var h="";
+
+  /* SUPER ADMIN */
+
+  if(role==="super"){
+
+    h+='<div class="lbl">Super admin</div>';
+
+    h+=lk([
+      "Dashboard",
+      "home"
+    ]);
+
+    h+=SA.map(lk).join("");
+
+  }
+
+
+  /* MAIN */
+
+  h+='<div class="lbl">Main</div>';
+
+  /* MAIN DASHBOARD */
+  if(ok("Dashboard"))
+    h+=lk([
+      "Dashboard",
+      "dash"
+    ]);
+
+
+  /* ADMIN-ONLY USER MANAGEMENT */
+  if(role==="admin")
+    h+=lk([
+      "User",
+      "users"
+    ]);
+
+
+  /* MAIN DIRECT LINKS */
+  if(ok("Chat"))
+    h+=lk([
+      "Chat",
+      "chat",
+      "Add-on"
+    ]);
+
+
+  if(ok("Email"))
+    h+=lk([
+      "Email",
+      "app"
+    ]);
+
+
+  /* APPLICATIONS */
+  var ap=[
+    ["Calendar","app"],
+    ["To Do","app"],
+    ["Kanban Board","app"],
+    ["Task","app"],
+    ["Event","app"],
+    ["Layout","app"]
+  ].filter(function(a){
+    return ok(a[0]);
+  });
+
+
+  if(ap.length)
+    h+=grp("Applications",ap,1);
+
+
+  /* WORKFLOW */
+  if(ok("Workflow & Approvals"))
+    h+=lk([
+      "Workflow & Approvals",
+      "wf"
+    ]);
+
+
+  /* SECTORS */
+
+  h+='<div class="lbl">Sectors</div>';
+
+  SEC.forEach(function(s){
+
+    var items=[];
+
+    SECTORS[s].forEach(function(m){
+
+      items.push([
+        m,
+        m==="Dashboard"?"sector":"module",
+        "",
+        s,
+        m
+      ]);
+
+    });
+
+    h+=grp(
+      s,
+      items,
+      false
+    );
+
+  });
+
+
+  nav.innerHTML=h;
+
+  $("sm").style.display=
+    role==="super"?"none":"block";
+
+
+  /* QUICK CREATE */
+
+  $("qm").innerHTML=[
+    "New task",
+    "New event",
+    "New email"
+  ]
+  .concat(
+    role==="super"?["New tenant"]:[],
+    role==="admin"?["New user"]:[]
+  )
+  .map(function(i){
+
+    return '<a>'+i+'</a>';
+
+  }).join("");
+
+}
+
+
+/* =========================================================
+   ROLE SELECTOR
+========================================================= */
+
+function ro(){
+
+  var o=
+    login==="super"
+    ?
+    [
+      ["super","Super admin"],
+      ["admin","Admin"],
+      ["staff","Member"]
+    ]
+    :
+    [
+      ["admin","Admin"],
+      ["staff","Staff"]
+    ];
+
+
+  $("rl").innerHTML=
+    o.map(function(x){
+
+      return '<option value="'+
+        x[0]+
+        '">'+
+        x[1]+
+        '</option>';
+
+    }).join("");
+
+
+  $("rl").value=role;
+
+  $("sx").style.display=
+    login==="super"?"":"none";
+
+}
+
+
+/* =========================================================
+   PROFILE
+========================================================= */
+
+function prof(){
+
+  var n=
+    role==="super"
+    ?
+    ["Netryx Owner","Super admin"]
+    :
+    role==="admin"
+    ?
+    [U[0].n,"Admin"]
+    :
+    [U[2].n,"Staff"];
+
+
+  $("pb").textContent=n[0][0];
+
+
+  $("pm").innerHTML=
+    '<div class="pf">'+
+      '<b>'+n[0]+'</b><br>'+
+      '<small>'+n[1]+'</small>'+
+    '</div>'+
+
+    [
+      "My Profile",
+      "Account Settings",
+      "Security and Privacy",
+      "Help Center"
+    ]
+    .map(function(i){
+
+      return '<a data-t="'+i+'">'+
+        i+
+      '</a>';
+
+    }).join("")+
+
+    '<hr>'+
+
+    '<a data-m="super">Demo: super admin account</a>'+
+
+    '<a data-m="client">Demo: client admin account</a>'+
+
+    '<hr>'+
+
+    '<a data-t="Sign Out">Sign Out</a>';
+
+}
+
+
+/* =========================================================
+   ALERTS
+========================================================= */
+
+$("nm").innerHTML=
+  '<a>New tenant request: Spice Kitchen</a>'+
+  '<a>Storage at 80%: Sunrise Travels</a>'+
+  '<a>Approval pending: Expense Approval</a>';
+
+
+/* =========================================================
+   SUPER ADMIN HOME
+========================================================= */
+
+var HOME=
+  '<div class="crumb">Super Admin</div>'+
+  '<h1>Netryx Platform Overview'+
+    '<span class="tag">Tenant Management</span>'+
+  '</h1>'+
+  '<div class="crumb">'+
+    'Overview of tenants, users, plans, billing and platform activity.'+
+  '</div>'+
+
+  '<section class="deck">'+
+
+    '<div class="ring">'+
+
+      '<svg width="150" height="150" viewBox="0 0 160 160">'+
+
+        '<circle cx="80" cy="80" r="66" '+
+          'fill="none" '+
+          'stroke="#2c2c30" '+
+          'stroke-width="12"/>'+
+
+        '<circle cx="80" cy="80" r="66" '+
+          'fill="none" '+
+          'stroke="#FD7004" '+
+          'stroke-width="12" '+
+          'stroke-linecap="round" '+
+          'stroke-dasharray="390 415" '+
+          'transform="rotate(-90 80 80)"/>'+
+
+      '</svg>'+
+
+      '<b>'+T.filter(function(t){ return t.st==="Active"; }).length+'</b>'+
+      '<span>Active tenants</span>'+
+
+    '</div>'+
+
+    '<div class="kpis">'+
+
+      '<div class="k">'+
+        '<small>Total tenants</small>'+
+        '<b>'+T.length+'</b>'+
+      '</div>'+
+
+      '<div class="k">'+
+        '<small>Active tenants</small>'+
+        '<b>'+T.filter(function(t){ return t.st==="Active"; }).length+'</b>'+
+      '</div>'+
+
+      '<div class="k">'+
+        '<small>Total users</small>'+
+        '<b>'+U.length+'</b>'+
+      '</div>'+
+
+      '<div class="k">'+
+        '<small>Plans</small>'+
+        '<b>'+Object.keys(PL).length+'</b>'+
+      '</div>'+
+
+    '</div>'+
+
+    '<div>'+
+
+      '<small style="color:#a4a4ad">Platform coverage</small>'+
+
+      '<div style="margin-top:12px;color:#fff">'+
+        SEC.length+' business sectors available'+
+      '</div>'+
+
+      '<div class="crumb" style="margin-top:8px">'+
+        T.filter(function(t){ return t.st==="Active"; }).length+
+        ' active tenant'+
+        (T.filter(function(t){ return t.st==="Active"; }).length===1?"":"s")+
+        ' across Netryx'+
+      '</div>'+
+
+    '</div>'+
+
+  '</section>'+
+
+  '<h2 style="margin-top:24px">Tenant Activity</h2>'+
+
+  tbl(
+    [
+      "Tenant",
+      "Plan",
+      "Sector",
+      "Users",
+      "Storage",
+      "Status"
+    ],
+
+    T.map(function(t){
+      return tr([
+        t.n,
+        t.p,
+        t.s,
+        t.u[0]+" / "+t.u[1],
+        t.g[0]+" / "+t.g[1]+" GB",
+        t.st
+      ]);
+    }).join("")
+  );
+
+
+/* =========================================================
+   MAIN DASHBOARD
+   CONSOLIDATED OVERVIEW OF ALL SECTORS
+========================================================= */
+
+var MAIN_HOME=
+  '<div class="crumb">Main</div>'+
+  '<h1>Business Overview'+
+    '<span class="tag">All Sectors</span>'+
+  '</h1>'+
+  '<div class="crumb">'+
+    'Consolidated overview of all Netryx sector dashboards.'+
+  '</div>'+
+
+  '<section class="deck">'+
+
+    '<div class="kpis">'+
+
+      '<div class="k">'+
+        '<small>Business sectors</small>'+
+        '<b>'+SEC.length+'</b>'+
+      '</div>'+
+
+      '<div class="k">'+
+        '<small>Total modules</small>'+
+        '<b>'+SEC.reduce(function(n,s){ return n+SECTORS[s].length-1; },0)+'</b>'+
+      '</div>'+
+
+      '<div class="k">'+
+        '<small>Active tenants</small>'+
+        '<b>'+T.filter(function(t){ return t.st==="Active"; }).length+'</b>'+
+      '</div>'+
+
+      '<div class="k">'+
+        '<small>Users</small>'+
+        '<b>'+U.length+'</b>'+
+      '</div>'+
+
+    '</div>'+
+
+  '</section>'+
+
+  '<h2 style="margin-top:24px">Sector Dashboard Overview</h2>'+
+
+  '<div class="tl">'+
+
+    SEC.map(function(s){
+
+      var modules=
+        (SECTORS[s]||[])
+        .filter(function(m){
+          return m!=="Dashboard";
+        });
+
+      return '<a class="card" data-s="'+s+'" style="cursor:pointer">'+
+
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px">'+
+
+          '<div>'+
+            '<b style="font-size:17px">'+s+'</b>'+
+            '<div class="crumb" style="margin-top:6px">'+
+              'Sector dashboard overview'+
+            '</div>'+
+          '</div>'+
+
+          '<span class="tag">'+
+            modules.length+' modules'+
+          '</span>'+
+
+        '</div>'+
+
+        '<div class="kpis" style="margin-top:16px;grid-template-columns:repeat(3,1fr)">'+
+
+          '<div class="k">'+
+            '<small>Revenue</small>'+
+            '<b>0</b>'+
+          '</div>'+
+
+          '<div class="k">'+
+            '<small>Active records</small>'+
+            '<b>0</b>'+
+          '</div>'+
+
+          '<div class="k">'+
+            '<small>Pending approvals</small>'+
+            '<b>0</b>'+
+          '</div>'+
+
+        '</div>'+
+
+      '</a>';
+
+    }).join("")+
+
+  '</div>';
+
+
+/* =========================================================
+   TABLE HELPERS
+========================================================= */
+
+function tbl(h,rows){
+
+  return '<div class="card">'+
+    '<table>'+
+      '<tr>'+
+        '<th>'+h.join('</th><th>')+'</th>'+
+      '</tr>'+
+      rows+
+    '</table>'+
+  '</div>';
+
+}
+
+
+function tr(c,x){
+
+  return '<tr'+
+    (x||"")+
+    '><td>'+
+    c.join('</td><td>')+
+    '</td></tr>';
+
+}
+
+
+/* =========================================================
+   SECTOR DASHBOARD
+========================================================= */
+
+function SECPG(n){
+
+  var modules=
+    SECTORS[n]||[];
+
+  var cards=
+    modules
+    .filter(function(m){
+      return m!=="Dashboard";
+    })
+    .map(function(m){
+
+      return '<div class="module-card" '+
+        'data-sector-card="'+n+'" '+
+        'data-module-card="'+m+'">'+
+
+        '<b>'+m+'</b>'+
+
+        '<div class="crumb">'+
+          'Open '+m+
+        '</div>'+
+
+      '</div>';
+
+    }).join("");
+
+
+  return '<div class="crumb">Sectors / '+n+'</div>'+
+
+    '<h1>'+
+      n+
+      '<span class="tag">Sector Dashboard</span>'+
+    '</h1>'+
+
+    '<div class="crumb">'+
+      'Business dashboard for '+n+'.'+
+    '</div>'+
+
+    '<section class="deck" style="grid-template-columns:1fr">'+
+
+      '<div class="kpis" style="grid-template-columns:repeat(4,1fr)">'+
+
+        [
+          "Revenue",
+          "Active records",
+          "Pending approvals",
+          "Alerts"
+        ]
+        .map(function(k){
+
+          return '<div class="k">'+
+            '<small>'+k+'</small>'+
+            '<b>0</b>'+
+          '</div>';
+
+        }).join("")+
+
+      '</div>'+
+
+    '</section>'+
+
+    '<h2 style="margin-top:24px">Modules</h2>'+
+
+    '<div class="module-grid">'+
+      cards+
+    '</div>';
+
+}
+
+
+/* =========================================================
+   MODULE PAGE
+========================================================= */
+
+function MODULEPG(sector,module){
+
+  return '<div class="crumb">'+
+      'Sectors / '+sector+' / '+module+
+    '</div>'+
+
+    '<h1>'+
+      module+
+      '<span class="tag">'+sector+'</span>'+
+    '</h1>'+
+
+    '<div class="crumb">'+
+      'This is the '+module+
+      ' interface for the '+sector+
+      ' sector.'+
+    '</div>'+
+
+    '<div class="card">'+
+
+      '<h3>'+module+' Management</h3>'+
+
+      '<p class="crumb" style="margin-top:8px">'+
+        'The actual '+module+
+        ' interface will be connected here next.'+
+      '</p>'+
+
+      '<div style="margin-top:18px">'+
+        '<button class="btn pri">'+
+          '+ Add '+module+
+        '</button>'+
+      '</div>'+
+
+    '</div>';
+
+}
+
+
+/* =========================================================
+   PLANS
+========================================================= */
+
+function PLN(){
+
+  var uu=0;
+  var gg=0;
+
+  var act=
+    T.filter(function(t){
+      return t.st==="Active";
+    }).length;
+
+
+  T.forEach(function(t){
+
+    uu+=t.u[0];
+    gg+=t.g[0];
+
+  });
+
+
+  var c=function(l,v){
+
+    return '<div class="card">'+
+      '<small class="crumb">'+l+'</small>'+
+      '<b style="font-size:22px;display:block">'+
+        v+
+      '</b>'+
+    '</div>';
+
+  };
+
+
+  return '<div class="crumb">Super admin</div>'+
+    '<h1>Plans</h1>'+
+
+    '<div class="tl">'+
+
+      c("Active tenants",act)+
+      c("All tenants",T.length)+
+      c("Users in use",uu)+
+      c("Storage in use",gg.toFixed(1)+" GB")+
+
+    '</div>'+
+
+    tbl(
+      [
+        "Plan",
+        "Tenants",
+        "User limit",
+        "Storage limit",
+        "Users used",
+        "Storage used"
+      ],
+
+      Object.keys(PL).map(function(p){
+
+        var a=
+          T.filter(function(t){
+            return t.p===p;
+          });
+
+        var u=0;
+        var g=0;
+
+        a.forEach(function(t){
+          u+=t.u[0];
+          g+=t.g[0];
+        });
+
+
+        return tr([
+          p,
+          a.length,
+          PL[p][0]||"Custom",
+          PL[p][1]?
+            PL[p][1]+" GB":
+            "Custom",
+          u,
+          g.toFixed(1)+" GB"
+        ]);
+
+      }).join("")
+    );
+
+}
+
+
+/* =========================================================
+   BILLING
+========================================================= */
+
+function BILLING(){
+
+  return '<div class="crumb">Super admin</div>'+
+    '<h1>Billing</h1>'+
+
+    '<div class="card">'+
+      '<h3>Subscription Billing</h3>'+
+      '<p class="crumb" style="margin-top:8px">'+
+        'Billing management for Netryx tenants will be connected here.'+
+      '</p>'+
+    '</div>'+
+
+    tbl(
+      [
+        "Tenant",
+        "Plan",
+        "Status",
+        "Expiry"
+      ],
+
+      T.map(function(t){
+
+        return tr([
+          t.n,
+          t.p,
+          t.st,
+          t.x||"Not set"
+        ]);
+
+      }).join("")
+    );
+
+}
+
+
+/* =========================================================
+   MAIN SHOW FUNCTION
+========================================================= */
+
+function show(){
+
+  var m=$("pg");
+  var h;
+
+
+  /* SUPER ADMIN HOME */
+
+  if(view==="home"){
+
+    h=
+      HOME+
+
+      '<h2 style="margin-top:24px">'+
+        'Sector Dashboards'+
+      '</h2>'+
+
+      '<div class="tl">'+
+
+        SEC.map(function(s){
+
+          return '<a class="card" '+
+            'data-s="'+s+'">'+
+
+            '<b>'+s+'</b>'+
+
+            '<div class="crumb">'+
+              'Open dashboard'+
+            '</div>'+
+
+          '</a>';
+
+        }).join("")+
+
+      '</div>';
+
+  }
+
+
+  /* MAIN DASHBOARD */
+
+  else if(view==="dash"){
+
+    h=MAIN_HOME;
+
+  }
+
+
+  /* SECTOR DASHBOARD */
+
+  else if(view==="sector"){
+
+    h=SECPG(currentSector);
+
+  }
+
+
+  /* SECTOR MODULE */
+
+  else if(view==="module"){
+
+    h=MODULEPG(
+      currentSector,
+      currentModule
+    );
+
+  }
+
+
+  /* TENANTS */
+
+  else if(view==="tenants"){
+
+    h=
+      '<div class="crumb">Super admin</div>'+
+      '<h1>Tenants</h1>'+
+
+      '<p style="margin:10px 0;display:flex;gap:10px">'+
+
+        '<input class="in" id="ts" '+
+          'placeholder="Search tenants" '+
+          'style="max-width:320px;margin:0">'+
+
+        '<button class="btn pri" id="ad">'+
+          '+ Add tenant'+
+        '</button>'+
+
+      '</p>'+
+
+      '<div class="crumb">'+
+        'Click a row to see the tenant details.'+
+      '</div>'+
+
+      tbl(
+        [
+          "Business",
+          "Plan",
+          "Sector",
+          "Users",
+          "Storage",
+          "Status"
+        ],
+
+        T.map(function(t,i){
+
+          return tr(
+            [
+              t.n,
+              t.p,
+              t.s,
+              t.u[0]+" of "+t.u[1],
+              t.g[0]+" of "+t.g[1]+" GB",
+              t.st
+            ],
+
+            ' data-i="'+i+'" style="cursor:pointer"'
+          );
+
+        }).join("")
+      );
+
+  }
+
+
+  /* PLANS */
+
+  else if(view==="plans"){
+
+    h=PLN();
+
+  }
+
+
+  /* BILLING */
+
+  else if(view==="billing"){
+
+    h=BILLING();
+
+  }
+
+
+  /* USERS */
+
+  else if(view==="users"){
+
+    h=
+      '<div class="crumb">Admin</div>'+
+      '<h1>Users</h1>'+
+
+      '<p style="margin:10px 0">'+
+
+        '<button class="btn pri" id="au">'+
+          '+ Add user'+
+        '</button>'+
+
+        ' <span class="crumb">'+
+          U.length+
+          ' of '+
+          LIM+
+          ' users used (admin included)'+
+        '</span>'+
+
+      '</p>'+
+
+      tbl(
+        [
+          "Name",
+          "Role",
+          "Email",
+          "Designation",
+          "Panels"
+        ],
+
+        U.map(function(u){
+
+          return tr([
+            u.n,
+            u.r,
+            u.e,
+            u.ds,
+            u.p.join(", ")
+          ]);
+
+        }).join("")
+      );
+
+  }
+
+
+  /* WORKFLOW */
+
+  else if(view==="wf"){
+
+    h=
+      '<div class="crumb">Main</div>'+
+      '<h1>Workflow & Approvals</h1>'+
+
+      tbl(
+        [
+          "ID",
+          "Module",
+          "Name",
+          "Status"
+        ],
+
+        [
+          ["WFL0004","Finance","Expense Approval"],
+          ["WFL0003","Purchase","Purchase Order Approval"],
+          ["WFL0002","HRM","Leave Request Approval"],
+          ["WFL0001","Sales","Discount Approval"]
+        ]
+        .map(function(r){
+
+          return tr(
+            r.concat(["Active"])
+          );
+
+        }).join("")
+      );
+
+  }
+
+
+  /* OTHER MAIN PANELS */
+
+  else{
+
+    h=
+      '<div class="crumb">Netryx</div>'+
+
+      '<h1>'+
+        title+
+      '</h1>'+
+
+      '<div class="card">'+
+
+        '<h3>'+title+'</h3>'+
+
+        '<p class="crumb" style="margin-top:8px">'+
+
+          (
+            view==="chat"
+            ?
+            "Chat is an add-on for Medium plans and above."
+            :
+            "This screen connects later."
+          )
+
+        +'</p>'+
+
+      '</div>';
+
+  }
+
+
+  m.innerHTML=h;
+
+  build();
+
+  prof();
+
+
+  /* TENANT SEARCH */
+
+  if(view==="tenants"){
+
+    $("ts").oninput=function(){
+
+      var v=
+        this.value.toLowerCase();
+
+      [].forEach.call(
+        $("pg").querySelectorAll(
+          "tr[data-i]"
+        ),
+        function(r){
+
+          r.style.display=
+            r.textContent
+              .toLowerCase()
+              .indexOf(v)>-1
+              ?""
+              :"none";
+
+        }
+      );
+
+    };
+
+  }
+
+
+  /* SECTOR CARD CLICK */
+
+  [].forEach.call(
+    $("pg").querySelectorAll("[data-s]"),
+    function(a){
+
+      a.onclick=function(){
+
+        currentSector=
+          this.dataset.s;
+
+        currentModule="";
+
+        title=currentSector;
+
+        view="sector";
+
+        show();
+
+      };
+
+    }
+  );
+
+
+  /* MODULE CARD CLICK */
+
+  [].forEach.call(
+    $("pg").querySelectorAll("[data-module-card]"),
+    function(a){
+
+      a.onclick=function(){
+
+        currentSector=
+          this.dataset.sectorCard;
+
+        currentModule=
+          this.dataset.moduleCard;
+
+        title=currentModule;
+
+        view="module";
+
+        show();
+
+      };
+
+    }
+  );
+
+}
+
+
+/* =========================================================
+   TOAST
+========================================================= */
+
+function toast(s){
+
+  var t=$("t");
+
+  t.textContent=s;
+
+  t.style.display="block";
+
+  setTimeout(function(){
+
+    t.style.display="none";
+
+  },2600);
+
+}
+
+
+/* =========================================================
+   MODAL
+========================================================= */
+
+function modal(h){
+
+  $("mb").innerHTML=h;
+
+  $("md").classList.add("open");
+
+}
+
+
+function closeM(){
+
+  $("md").classList.remove("open");
+
+}
+
+
+/* =========================================================
+   CHECKBOXES
+========================================================= */
+
+function chk(a){
+
+  return '<div class="cb">'+
+
+    a.map(function(s){
+
+      return '<label>'+
+        '<input type="checkbox" value="'+
+        s+
+        '"> '+
+        s+
+      '</label>';
+
+    }).join("")+
+
+  '</div>';
+
+}
+
+
+function vals(){
+
+  return [].slice.call(
+    $("mb").querySelectorAll(
+      "input:checked"
+    )
+  ).map(function(c){
+
+    return c.value;
+
+  });
+
+}
+
+
+function f(i,l,x){
+
+  return '<label>'+
+    l+
+    '<input class="in" id="'+
+    i+
+    '" '+
+    (x||"")+
+    '>'+
+  '</label>';
+
+}
+
+
+/* =========================================================
+   ADD TENANT
+========================================================= */
+
+function addT(){
+
+  modal(
+
+    '<h1>Add tenant</h1>'+
+
+    '<div class="crumb">'+
+      'Creates a draft. The site itself is created once provisioning is built.'+
+    '</div><br>'+
+
+    f("f1","Business name")+
+
+    '<div class="g2">'+
+
+      f(
+        "f2",
+        "Web address",
+        'placeholder="client.netryx.app"'
+      )+
+
+      '<label>Plan'+
+
+        '<select class="in" id="f3">'+
+
+          Object.keys(PL)
+            .map(function(p){
+
+              return '<option>'+
+                p+
+              '</option>';
+
+            }).join("")+
+
+        '</select>'+
+
+      '</label>'+
+
+      f(
+        "f4",
+        "Users (admin included)",
+        'type="number" min="1"'
+      )+
+
+      f(
+        "f5",
+        "Storage in GB (files and database)",
+        'type="number" min="1"'
+      )+
+
+      f("f6","Admin name")+
+
+      f(
+        "f7",
+        "Admin email",
+        'type="email"'
+      )+
+
+    '</div>'+
+
+    f(
+      "f8",
+      "Expiry date",
+      'type="date"'
+    )+
+
+    '<div class="crumb" style="margin-bottom:6px">'+
+      'Sectors'+
+    '</div>'+
+
+    chk(SEC)+
+
+    '<button class="btn pri" id="sv">'+
+      'Save tenant'+
+    '</button> '+
+
+    '<button class="btn" id="cn">'+
+      'Cancel'+
+    '</button>'
+
+  );
+
+
+  $("f3").onchange=function(){
+
+    $("f4").value=
+      PL[this.value][0];
+
+    $("f5").value=
+      PL[this.value][1];
+
+  };
+
+  $("f3").onchange();
+
+}
+
+
+/* =========================================================
+   ADD USER
+========================================================= */
+
+function addU(){
+
+  modal(
+
+    '<h1>Add user</h1>'+
+
+    '<div class="crumb">'+
+      U.length+
+      ' of '+
+      LIM+
+      ' users used'+
+    '</div><br>'+
+
+    '<div class="g2">'+
+
+      f("u1","Full name")+
+
+      f(
+        "u2",
+        "Email",
+        'type="email"'
+      )+
+
+      f("u3","Phone")+
+
+      f("u4","Designation")+
+
+    '</div>'+
+
+    '<label>Role'+
+
+      '<select class="in" id="u5">'+
+
+        '<option>Manager</option>'+
+        '<option>Sales Head</option>'+
+        '<option>Staff</option>'+
+
+      '</select>'+
+
+    '</label>'+
+
+    '<div class="crumb" style="margin-bottom:6px">'+
+      'Panels this person can open'+
+    '</div>'+
+
+    chk(PN)+
+
+    '<button class="btn pri" id="su">'+
+      'Save user'+
+    '</button> '+
+
+    '<button class="btn" id="cn">'+
+      'Cancel'+
+    '</button>'
+
+  );
+
+}
+
+
+/* =========================================================
+   TENANT DETAILS
+========================================================= */
+
+function detail(i){
+
+  var t=T[i];
+
+  modal(
+
+    '<h1>'+t.n+'</h1>'+
+
+    '<div class="crumb">'+
+      t.d+
+    '</div>'+
+
+    '<table>'+
+
+      [
+        ["Plan",t.p],
+        ["Sectors",t.s],
+        ["Users",t.u[0]+" of "+t.u[1]],
+        ["Storage",t.g[0]+" of "+t.g[1]+" GB"],
+        ["Admin",t.a+" ("+t.e+")"],
+        ["Expiry",t.x||"Not set"],
+        ["Status",t.st]
+      ]
+
+      .map(function(r){
+
+        return tr(r);
+
+      }).join("")+
+
+    '</table><br>'+
+
+    '<button class="btn pri" data-x="Open site">'+
+      'Open site'+
+    '</button> '+
+
+    '<button class="btn" data-x="Add storage">'+
+      'Add storage'+
+    '</button> '+
+
+    '<button class="btn" data-x="Suspend">'+
+      'Suspend'+
+    '</button> '+
+
+    '<button class="btn" id="cn">'+
+      'Close'+
+    '</button>'
+
+  );
+
+}
+
+
+/* =========================================================
+   MODAL ACTIONS
+========================================================= */
+
+$("mb").onclick=function(e){
+
+  var i=e.target.id;
+
+  var x=e.target.dataset.x;
+
+
+  if(i==="cn"){
+
+    closeM();
+
+  }
+
+
+  else if(x){
+
+    toast(
+      x+
+      " connects when provisioning is built"
+    );
+
+  }
+
+
+  else if(i==="sv"){
+
+    var n=
+      $("f1").value.trim();
+
+    var m=
+      $("f7").value.trim();
+
+    var s=
+      vals();
+
+
+    if(
+      !n||
+      !m||
+      !s.length
+    ){
+
+      toast(
+        "Enter business name, admin email and at least one sector"
+      );
+
+      return;
+
+    }
+
+
+    T.push({
+
+      n:n,
+
+      d:$("f2").value||
+        "not set",
+
+      p:$("f3").value,
+
+      s:s.join(", "),
+
+      u:[
+        0,
+        $("f4").value||
+        "custom"
+      ],
+
+      g:[
+        0,
+        $("f5").value||
+        "custom"
+      ],
+
+      a:$("f6").value||
+        "Not set",
+
+      e:m,
+
+      x:$("f8").value,
+
+      st:"Draft"
+
+    });
+
+
+    closeM();
+
+    toast(
+      "Tenant saved as a draft"
+    );
+
+    view="tenants";
+
+    title="Tenants";
+
+    show();
+
+  }
+
+
+  else if(i==="su"){
+
+    var n=
+      $("u1").value.trim();
+
+    var m=
+      $("u2").value.trim();
+
+
+    if(!n||!m){
+
+      toast(
+        "Enter name and email"
+      );
+
+      return;
+
+    }
+
+
+    if(U.length>=LIM){
+
+      toast(
+        "User limit reached. Upgrade the plan or add users."
+      );
+
+      return;
+
+    }
+
+
+    U.push({
+
+      n:n,
+
+      e:m,
+
+      r:$("u5").value,
+
+      ph:$("u3").value,
+
+      ds:$("u4").value,
+
+      p:vals()
+
+    });
+
+
+    closeM();
+
+    toast("User added");
+
+    show();
+
+  }
+
+};
+
+
+/* =========================================================
+   HOME ROUTING
+========================================================= */
+
+function home(){
+
+  if(role==="super"){
+
+    view="home";
+
+    title="Super Admin Dashboard";
+
+  }
+  else{
+
+    view="dash";
+
+    title="Dashboard";
+
+  }
+
+}
+
+
+/* =========================================================
+   SIDEBAR ROUTING
+========================================================= */
+
+nav.onclick=function(e){
+
+  var a=
+    e.target.closest("a");
+
+  if(!a)
+    return;
+
+  e.preventDefault();
+
+
+  var v=
+    a.dataset.v;
+
+
+  if(v==="add"){
+
+    addT();
+
+    return;
+
+  }
+
+
+  /* SECTOR DASHBOARD */
+
+  if(v==="sector"){
+
+    currentSector=
+      a.dataset.sector;
+
+    currentModule="";
+
+    title=
+      currentSector;
+
+    view="sector";
+
+    show();
+
+    return;
+
+  }
+
+
+  /* SECTOR MODULE */
+
+  if(v==="module"){
+
+    currentSector=
+      a.dataset.sector;
+
+    currentModule=
+      a.dataset.module;
+
+    title=
+      currentModule;
+
+    view="module";
+
+    show();
+
+    return;
+
+  }
+
+
+  title=
+    a.dataset.t;
+
+  view=v;
+
+  show();
+
+};
+
+
+/* =========================================================
+   PAGE CLICK ROUTING
+========================================================= */
+
+$("pg").onclick=function(e){
+
+  var r=
+    e.target.closest(
+      "tr[data-i]"
+    );
+
+  if(r){
+
+    detail(
+      r.dataset.i
+    );
+
+    return;
+
+  }
+
+
+  if(e.target.id==="ad"){
+
+    addT();
+
+    return;
+
+  }
+
+
+  if(e.target.id==="au"){
+
+    addU();
+
+    return;
+
+  }
+
+};
+
+
+/* =========================================================
+   ROLE CHANGE
+========================================================= */
+
+$("rl").onchange=function(){
+
+  role=this.value;
+
+  home();
+
+  show();
+
+};
+
+
+/* =========================================================
+   LANGUAGE
+========================================================= */
+
+$("lg").onchange=function(){
+
+  toast(
+    "Language switching connects later"
+  );
+
+};
+
+
+/* =========================================================
+   SEARCH
+========================================================= */
+
+q.oninput=function(){
+
+  var v=
+    q.value.trim().toLowerCase();
+
+
+  nav
+    .querySelectorAll("a")
+    .forEach(function(a){
+
+      a.style.display=
+        (
+          !v||
+          a.dataset.k.indexOf(v)>-1
+        )
+        ?
+        ""
+        :
+        "none";
+
+    });
+
+
+  nav
+    .querySelectorAll("details")
+    .forEach(function(d){
+
+      d.open=
+        !!v||
+        d.dataset.o==="1";
+
+    });
+
+};
+
+
+/* =========================================================
+   CTRL + K
+========================================================= */
+
+document.onkeydown=function(e){
+
+  if(
+    (e.ctrlKey||e.metaKey)&&
+    e.key==="k"
+  ){
+
+    e.preventDefault();
+
+    q.focus();
+
+  }
+
+};
+
+
+/* =========================================================
+   DROPDOWNS
+========================================================= */
+
+function closeD(){
+
+  [
+    "qm",
+    "nm",
+    "pm"
+  ]
+  .forEach(function(i){
+
+    $(i).classList.remove(
+      "open"
+    );
+
+  });
+
+}
+
+
+function dd(i,e){
+
+  e.stopPropagation();
+
+  var o=
+    $(i).classList.contains(
+      "open"
+    );
+
+  closeD();
+
+  if(!o)
+    $(i).classList.add(
+      "open"
+    );
+
+}
+
+
+$("qc").onclick=function(e){
+
+  dd("qm",e);
+
+};
+
+
+$("bl").onclick=function(e){
+
+  dd("nm",e);
+
+};
+
+
+$("pb").onclick=function(e){
+
+  dd("pm",e);
+
+};
+
+
+document.onclick=closeD;
+
+
+/* =========================================================
+   QUICK CREATE
+========================================================= */
+
+$("qm").onclick=function(e){
+
+  var t=
+    e.target.textContent;
+
+
+  if(e.target.tagName!=="A")
+    return;
+
+
+  if(t==="New tenant"){
+
+    addT();
+
+  }
+
+  else if(t==="New user"){
+
+    addU();
+
+  }
+
+  else{
+
+    toast(
+      t+
+      " opens once this screen is connected"
+    );
+
+  }
+
+};
+
+
+/* =========================================================
+   PROFILE MENU
+========================================================= */
+
+$("pm").onclick=function(e){
+
+  var a=
+    e.target.closest("a");
+
+  if(!a)
+    return;
+
+
+  if(a.dataset.m){
+
+    login=
+      a.dataset.m;
+
+    role=
+      login==="super"
+      ?
+      "super"
+      :
+      "admin";
+
+
+    ro();
+
+    home();
+
+    show();
+
+    toast(
+      "Switched demo account"
+    );
+
+  }
+
+  else{
+
+    toast(
+      a.dataset.t+
+      " connects later"
+    );
+
+  }
+
+};
+
+
+/* =========================================================
+   DARK / LIGHT MODE
+========================================================= */
+
+$("th").onclick=function(){
+
+  var h=
+    document.documentElement;
+
+  var d=
+    h.dataset.theme==="dark";
+
+
+  h.dataset.theme=
+    d
+    ?
+    "light"
+    :
+    "dark";
+
+
+  this.textContent=
+    d
+    ?
+    "Dark"
+    :
+    "Light";
+
+};
+
+
+/* =========================================================
+   TOP DASHBOARD DROPDOWN
+========================================================= */
+
+var sxOptions=
+  '<option value="super">'+
+    'Super Admin'+
+  '</option>'+
+
+  SEC.map(function(s){
+
+    return '<option value="'+
+      encodeURIComponent(s)+
+      '">'+
+      s+
+      '</option>';
+
+  }).join("");
+
+
+$("sx").innerHTML=
+  sxOptions;
+
+
+$("sx").value=
+  encodeURIComponent(
+    SUB
+  );
+
+
+$("sx").onchange=function(){
+
+  var v=this.value;
+
+
+  if(v==="super"){
+
+    currentSector="";
+
+    currentModule="";
+
+    view="home";
+
+    title=
+      "Super Admin Dashboard";
+
+  }
+
+  else{
+
+    currentSector=
+      decodeURIComponent(v);
+
+    currentModule="";
+
+    view="sector";
+
+    title=
+      currentSector;
+
+  }
+
+
+  show();
+
+};
+
+
+/* =========================================================
+   INITIAL LOAD
+========================================================= */
+
+ro();
+
+show();
+
+</script>
+
+</body>
+</html>

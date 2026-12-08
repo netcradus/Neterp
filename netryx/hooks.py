@@ -38,11 +38,11 @@ use_json_request_body = True
 # ------------------
 
 # include js, css files in header of desk.html
-# app_include_css = "/assets/netryx/css/netryx.css"
+app_include_css = "/assets/netryx/css/netryx.css"
 # app_include_js = "/assets/netryx/js/netryx.js"
 
 # include js, css files in header of web template
-# web_include_css = "/assets/netryx/css/netryx.css"
+web_include_css = "/assets/netryx/css/netryx.css"
 # web_include_js = "/assets/netryx/js/netryx.js"
 
 # include custom scss in every website theme (without file extension ".scss")
@@ -307,3 +307,13 @@ require_type_annotated_api_methods = True
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+add_to_apps_screen = [
+    {
+        "name": "netryx",
+        "logo": "/assets/netryx/images/netryx-icon-512.png",
+        "title": "Netryx",
+        "route": "/netryx",
+        "sequence_id": 0,
+    }
+]

@@ -1,0 +1,7 @@
+html { zoom: 1.1; }
+
+.page-card-head img.app-logo {
+    max-height: 64px !important;
+    height: 64px !important;
+    width: auto !important;
+}

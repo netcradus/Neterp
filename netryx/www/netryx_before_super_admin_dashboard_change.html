@@ -1,0 +1,4901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Netryx ERP</title>
+
+<style>
+*{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+}
+
+:root{
+    --bg:#f5f6fa;
+    --card:#ffffff;
+    --text:#20242b;
+    --muted:#7b8190;
+    --border:#e6e8ee;
+    --primary:#ff6b00;
+    --primary2:#ff8500;
+    --hover:#fff3e8;
+    --sidebar:#ffffff;
+    --top:#ffffff;
+    --success:#22a06b;
+    --danger:#e54848;
+    --shadow:0 8px 30px rgba(20,20,20,.06);
+}
+
+body.dark{
+    --bg:#111318;
+    --card:#191c22;
+    --text:#f1f3f5;
+    --muted:#9da3ad;
+    --border:#292d35;
+    --sidebar:#15171c;
+    --top:#15171c;
+    --hover:#2a211b;
+    --shadow:0 8px 30px rgba(0,0,0,.28);
+}
+
+html,
+body{
+    min-height:100%;
+}
+
+body{
+    font-family:
+        Inter,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    font-size:14px;
+}
+
+button,
+input,
+select,
+textarea{
+    font-family:inherit;
+}
+
+button{
+    cursor:pointer;
+}
+
+.hidden{
+    display:none!important;
+}
+
+/* =========================
+   APP
+========================= */
+
+.app{
+    min-height:100vh;
+}
+
+/* =========================
+   SIDEBAR
+========================= */
+
+.sidebar{
+    position:fixed;
+    left:0;
+    top:0;
+    bottom:0;
+    width:255px;
+    background:var(--sidebar);
+    border-right:1px solid var(--border);
+    z-index:100;
+    overflow-y:auto;
+    transition:.25s ease;
+}
+
+.logo{
+    height:72px;
+    display:flex;
+    align-items:center;
+    padding:0 23px;
+    border-bottom:1px solid var(--border);
+}
+
+.logo-mark{
+    width:37px;
+    height:37px;
+    border-radius:10px;
+    background:linear-gradient(135deg,#ff8500,#ff4d00);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:white;
+    font-size:18px;
+    font-weight:900;
+    margin-right:10px;
+    box-shadow:0 5px 15px rgba(255,107,0,.22);
+}
+
+.logo-text{
+    font-size:21px;
+    font-weight:800;
+    letter-spacing:-.5px;
+}
+
+.logo-text span{
+    color:var(--primary);
+}
+
+.sidebar-section{
+    padding:22px 16px 8px;
+    font-size:9px;
+    color:var(--muted);
+    font-weight:800;
+    letter-spacing:1.1px;
+}
+
+.nav-item{
+    min-height:42px;
+    margin:3px 10px;
+    padding:0 13px;
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    gap:11px;
+    color:var(--muted);
+    font-size:12px;
+    font-weight:550;
+    transition:.15s;
+    cursor:pointer;
+}
+
+.nav-item:hover{
+    background:var(--hover);
+    color:var(--primary);
+}
+
+.nav-item.active{
+    background:var(--hover);
+    color:var(--primary);
+    font-weight:750;
+}
+
+.nav-icon{
+    width:19px;
+    text-align:center;
+    font-size:15px;
+    flex-shrink:0;
+}
+
+.nav-arrow{
+    margin-left:auto;
+    font-size:10px;
+}
+
+.submenu{
+    display:none;
+    margin-left:24px;
+    margin-right:8px;
+}
+
+.submenu.open{
+    display:block;
+}
+
+.sub-item{
+    padding:8px 12px;
+    margin:2px 0;
+    border-radius:6px;
+    color:var(--muted);
+    font-size:11px;
+    cursor:pointer;
+}
+
+.sub-item:hover,
+.sub-item.active{
+    background:var(--hover);
+    color:var(--primary);
+}
+
+/* =========================
+   MAIN
+========================= */
+
+.main{
+    margin-left:255px;
+    width:calc(100% - 255px);
+    min-height:100vh;
+    transition:.25s;
+}
+
+/* =========================
+   TOPBAR
+========================= */
+
+.topbar{
+    height:72px;
+    background:var(--top);
+    border-bottom:1px solid var(--border);
+    display:flex;
+    align-items:center;
+    padding:0 25px;
+    position:sticky;
+    top:0;
+    z-index:80;
+}
+
+.menu-btn{
+    display:none;
+    border:0;
+    background:transparent;
+    color:var(--text);
+    font-size:21px;
+    margin-right:10px;
+}
+
+.page-title{
+    font-size:17px;
+    font-weight:750;
+}
+
+.top-actions{
+    margin-left:auto;
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.dashboard-select{
+    height:39px;
+    min-width:190px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:var(--card);
+    color:var(--text);
+    padding:0 11px;
+    outline:none;
+    font-size:11px;
+}
+
+.dashboard-select:focus{
+    border-color:var(--primary);
+}
+
+.icon-btn{
+    width:39px;
+    height:39px;
+    border:1px solid var(--border);
+    border-radius:50%;
+    background:var(--card);
+    color:var(--muted);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:15px;
+    position:relative;
+}
+
+.icon-btn:hover{
+    color:var(--primary);
+    border-color:var(--primary);
+}
+
+.notification-dot{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:#ef4444;
+    position:absolute;
+    right:8px;
+    top:8px;
+}
+
+.profile{
+    position:relative;
+    margin-left:5px;
+}
+
+.profile-btn{
+    border:0;
+    background:transparent;
+    color:var(--text);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:2px 4px;
+}
+
+.avatar{
+    width:37px;
+    height:37px;
+    border-radius:50%;
+    background:linear-gradient(135deg,#ff8500,#ff4d00);
+    color:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    font-weight:800;
+}
+
+.profile-info{
+    text-align:left;
+    line-height:1.15;
+}
+
+.profile-name{
+    font-size:11px;
+    font-weight:750;
+}
+
+.profile-role{
+    font-size:9px;
+    color:var(--muted);
+    margin-top:3px;
+}
+
+.profile-menu{
+    display:none;
+    position:absolute;
+    top:47px;
+    right:0;
+    width:225px;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:11px;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+    z-index:300;
+}
+
+.profile-menu.open{
+    display:block;
+}
+
+.profile-head{
+    padding:16px;
+    border-bottom:1px solid var(--border);
+}
+
+.profile-menu-item{
+    padding:11px 15px;
+    font-size:11px;
+    color:var(--text);
+    cursor:pointer;
+}
+
+.profile-menu-item:hover{
+    background:var(--hover);
+    color:var(--primary);
+}
+
+/* =========================
+   CONTENT
+========================= */
+
+.content{
+    padding:28px;
+    max-width:1650px;
+    margin:0 auto;
+}
+
+.breadcrumb{
+    color:var(--muted);
+    font-size:10px;
+    margin-bottom:7px;
+}
+
+.heading{
+    font-size:24px;
+    line-height:1.15;
+    font-weight:800;
+    letter-spacing:-.5px;
+}
+
+.subheading{
+    color:var(--muted);
+    font-size:11px;
+    margin-top:6px;
+}
+
+/* =========================
+   STAT CARDS
+========================= */
+
+.cards{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:17px;
+    margin-top:24px;
+}
+
+.card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:12px;
+    box-shadow:var(--shadow);
+}
+
+.stat-card{
+    padding:19px;
+    min-height:125px;
+}
+
+.stat-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+}
+
+.stat-label{
+    color:var(--muted);
+    font-size:10px;
+    font-weight:650;
+}
+
+.stat-icon{
+    width:37px;
+    height:37px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:var(--hover);
+    color:var(--primary);
+    font-size:16px;
+}
+
+.stat-number{
+    margin-top:14px;
+    font-size:25px;
+    font-weight:850;
+}
+
+.stat-change{
+    margin-top:5px;
+    font-size:9px;
+    color:var(--success);
+}
+
+/* =========================
+   DASHBOARD
+========================= */
+
+.dashboard-grid{
+    display:grid;
+    grid-template-columns:2fr 1fr;
+    gap:17px;
+    margin-top:17px;
+}
+
+.panel{
+    padding:20px;
+}
+
+.card-title{
+    font-size:13px;
+    font-weight:800;
+    margin-bottom:17px;
+}
+
+.table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.table th{
+    text-align:left;
+    padding:9px 7px;
+    color:var(--muted);
+    font-size:9px;
+    font-weight:700;
+    border-bottom:1px solid var(--border);
+}
+
+.table td{
+    padding:12px 7px;
+    font-size:10px;
+    border-bottom:1px solid var(--border);
+}
+
+.table tr:last-child td{
+    border-bottom:0;
+}
+
+.badge{
+    display:inline-block;
+    padding:4px 8px;
+    border-radius:20px;
+    background:var(--hover);
+    color:var(--primary);
+    font-size:8px;
+    font-weight:750;
+}
+
+.badge.green{
+    background:#eaf8f1;
+    color:#168b59;
+}
+
+.badge.red{
+    background:#fff0f0;
+    color:#d93636;
+}
+
+body.dark .badge.green{
+    background:#153428;
+}
+
+body.dark .badge.red{
+    background:#391d20;
+}
+
+/* =========================
+   MODULE GRID
+========================= */
+
+.module-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:17px;
+    margin-top:24px;
+}
+
+.module-card{
+    padding:20px;
+    min-height:135px;
+    cursor:pointer;
+    transition:.15s;
+}
+
+.module-card:hover{
+    transform:translateY(-2px);
+    border-color:#ffb27d;
+}
+
+.module-icon{
+    width:42px;
+    height:42px;
+    border-radius:10px;
+    background:var(--hover);
+    color:var(--primary);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:17px;
+    margin-bottom:13px;
+}
+
+.module-name{
+    font-size:12px;
+    font-weight:800;
+}
+
+.module-description{
+    color:var(--muted);
+    font-size:9px;
+    line-height:1.5;
+    margin-top:5px;
+}
+
+/* =========================
+   STORAGE
+========================= */
+
+.storage{
+    padding:20px;
+    margin-top:17px;
+}
+
+.storage-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    color:var(--muted);
+    font-size:9px;
+    margin-bottom:8px;
+}
+
+.storage-number{
+    font-size:21px;
+    font-weight:850;
+    margin-bottom:13px;
+}
+
+.progress{
+    height:8px;
+    background:var(--border);
+    border-radius:20px;
+    overflow:hidden;
+}
+
+.progress-bar{
+    height:100%;
+    border-radius:20px;
+    background:linear-gradient(90deg,#ff8500,#ff4d00);
+}
+
+/* =========================
+   BUTTONS
+========================= */
+
+.btn{
+    border:0;
+    border-radius:7px;
+    padding:9px 14px;
+    font-size:10px;
+    font-weight:750;
+}
+
+.btn-primary{
+    background:var(--primary);
+    color:#fff;
+}
+
+.btn-primary:hover{
+    background:#e95f00;
+}
+
+.btn-secondary{
+    background:var(--hover);
+    color:var(--primary);
+}
+
+.btn-danger{
+    background:#fff0f0;
+    color:#d93636;
+}
+
+body.dark .btn-danger{
+    background:#391d20;
+}
+
+/* =========================
+   TOOLBAR
+========================= */
+
+.toolbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-top:24px;
+    margin-bottom:14px;
+}
+
+.toolbar-left{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.search{
+    height:38px;
+    width:240px;
+    border:1px solid var(--border);
+    border-radius:7px;
+    background:var(--card);
+    color:var(--text);
+    padding:0 11px;
+    outline:none;
+    font-size:10px;
+}
+
+.search:focus{
+    border-color:var(--primary);
+}
+
+/* =========================
+   MODULE PAGE
+========================= */
+
+.module-page{
+    margin-top:24px;
+    padding:30px;
+    min-height:260px;
+}
+
+.module-page-icon{
+    width:54px;
+    height:54px;
+    border-radius:12px;
+    background:var(--hover);
+    color:var(--primary);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:21px;
+    margin-bottom:17px;
+}
+
+.module-page h2{
+    font-size:19px;
+    font-weight:800;
+}
+
+.module-page p{
+    margin-top:7px;
+    color:var(--muted);
+    font-size:11px;
+    line-height:1.6;
+}
+
+/* =========================
+   MODAL
+========================= */
+
+.modal{
+    display:none;
+    position:fixed;
+    inset:0;
+    z-index:1000;
+    background:rgba(0,0,0,.5);
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+}
+
+.modal.open{
+    display:flex;
+}
+
+.modal-box{
+    width:100%;
+    max-width:680px;
+    max-height:90vh;
+    overflow:auto;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    box-shadow:0 25px 80px rgba(0,0,0,.25);
+}
+
+.modal-head{
+    padding:19px 21px;
+    border-bottom:1px solid var(--border);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.modal-title{
+    font-size:15px;
+    font-weight:800;
+}
+
+.close{
+    border:0;
+    background:transparent;
+    color:var(--muted);
+    font-size:22px;
+}
+
+.modal-body{
+    padding:21px;
+}
+
+.modal-footer{
+    padding:14px 21px;
+    border-top:1px solid var(--border);
+    display:flex;
+    justify-content:flex-end;
+    gap:8px;
+}
+
+.form-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+}
+
+.form-group{
+    margin-bottom:13px;
+}
+
+.form-group.full{
+    grid-column:1/-1;
+}
+
+.form-label{
+    display:block;
+    color:var(--muted);
+    font-size:9px;
+    font-weight:750;
+    margin-bottom:6px;
+}
+
+.form-control{
+    width:100%;
+    height:39px;
+    border:1px solid var(--border);
+    border-radius:7px;
+    background:var(--bg);
+    color:var(--text);
+    outline:none;
+    padding:0 10px;
+    font-size:10px;
+}
+
+textarea.form-control{
+    height:80px;
+    padding-top:10px;
+    resize:vertical;
+}
+
+.form-control:focus{
+    border-color:var(--primary);
+}
+
+.check-grid{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:7px;
+}
+
+.check{
+    border:1px solid var(--border);
+    border-radius:7px;
+    padding:9px;
+    font-size:9px;
+    display:flex;
+    align-items:center;
+    gap:7px;
+    cursor:pointer;
+}
+
+.check:hover{
+    border-color:var(--primary);
+}
+
+.check input{
+    accent-color:var(--primary);
+}
+
+/* =========================
+   PROFILE
+========================= */
+
+.profile-page{
+    max-width:900px;
+}
+
+.profile-card{
+    padding:25px;
+    margin-top:23px;
+}
+
+.profile-large{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding-bottom:22px;
+    border-bottom:1px solid var(--border);
+}
+
+.profile-large-avatar{
+    width:65px;
+    height:65px;
+    border-radius:50%;
+    background:linear-gradient(135deg,#ff8500,#ff4d00);
+    color:white;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:22px;
+    font-weight:800;
+}
+
+.profile-large-name{
+    font-size:17px;
+    font-weight:800;
+}
+
+.profile-large-role{
+    color:var(--muted);
+    font-size:10px;
+    margin-top:4px;
+}
+
+/* =========================
+   LAYOUT SETTINGS
+========================= */
+
+.layout-options{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:12px;
+}
+
+.layout-option{
+    border:1px solid var(--border);
+    border-radius:9px;
+    padding:16px;
+    cursor:pointer;
+}
+
+.layout-option:hover,
+.layout-option.selected{
+    border-color:var(--primary);
+    background:var(--hover);
+}
+
+.layout-preview{
+    height:65px;
+    border:1px solid var(--border);
+    border-radius:6px;
+    background:var(--bg);
+    display:flex;
+    margin-bottom:9px;
+    overflow:hidden;
+}
+
+.preview-side{
+    width:25%;
+    background:var(--sidebar);
+    border-right:1px solid var(--border);
+}
+
+.preview-main{
+    flex:1;
+    padding:7px;
+}
+
+.preview-line{
+    height:6px;
+    background:var(--border);
+    margin-bottom:6px;
+    border-radius:5px;
+}
+
+.layout-name{
+    font-size:10px;
+    font-weight:800;
+}
+
+.layout-desc{
+    color:var(--muted);
+    font-size:8px;
+    margin-top:3px;
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media(max-width:1100px){
+
+    .cards{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .module-grid{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .dashboard-grid{
+        grid-template-columns:1fr;
+    }
+}
+
+@media(max-width:800px){
+
+    .sidebar{
+        transform:translateX(-100%);
+    }
+
+    .sidebar.mobile-open{
+        transform:translateX(0);
+    }
+
+    .main{
+        margin-left:0;
+        width:100%;
+    }
+
+    .menu-btn{
+        display:block;
+    }
+
+    .profile-info{
+        display:none;
+    }
+
+    .dashboard-select{
+        min-width:120px;
+    }
+
+    .cards,
+    .module-grid{
+        grid-template-columns:1fr;
+    }
+
+    .form-grid{
+        grid-template-columns:1fr;
+    }
+
+    .form-group.full{
+        grid-column:auto;
+    }
+
+    .layout-options{
+        grid-template-columns:1fr;
+    }
+
+    .content{
+        padding:20px 15px;
+    }
+
+    .topbar{
+        padding:0 14px;
+    }
+}
+
+/* =========================
+   COMPACT LAYOUT
+========================= */
+
+body.layout-compact .sidebar{
+    width:78px;
+}
+
+body.layout-compact .main{
+    margin-left:78px;
+    width:calc(100% - 78px);
+}
+
+body.layout-compact .logo{
+    justify-content:center;
+    padding:0;
+}
+
+body.layout-compact .logo-text,
+body.layout-compact .sidebar-section,
+body.layout-compact .nav-item span:not(.nav-icon),
+body.layout-compact .nav-arrow{
+    display:none;
+}
+
+body.layout-compact .nav-item{
+    justify-content:center;
+    padding:0;
+}
+
+/* =========================
+   HORIZONTAL LAYOUT
+========================= */
+
+body.layout-horizontal .sidebar{
+    display:none;
+}
+
+body.layout-horizontal .main{
+    margin-left:0;
+    width:100%;
+}
+
+body.layout-horizontal .topbar:before{
+    content:"Netryx";
+    color:var(--primary);
+    font-size:19px;
+    font-weight:850;
+    margin-right:28px;
+}
+
+/* =========================
+   BOXED LAYOUT
+========================= */
+
+body.layout-boxed .content{
+    max-width:1400px;
+}
+
+body.layout-boxed .main{
+    padding:0 18px 18px;
+}
+
+body.layout-boxed .topbar{
+    margin:0 -18px;
+}
+
+/* =========================
+   TOAST
+========================= */
+
+.toast{
+    position:fixed;
+    right:22px;
+    bottom:22px;
+    background:#20242b;
+    color:white;
+    padding:12px 16px;
+    border-radius:8px;
+    font-size:10px;
+    box-shadow:0 10px 35px rgba(0,0,0,.2);
+    opacity:0;
+    transform:translateY(10px);
+    pointer-events:none;
+    transition:.25s;
+    z-index:2000;
+}
+
+.toast.show{
+    opacity:1;
+    transform:translateY(0);
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<!-- =========================================================
+     SIDEBAR
+========================================================= -->
+
+<aside class="sidebar" id="sidebar">
+
+    <div class="logo">
+        <div class="logo-mark">N</div>
+        <div class="logo-text">
+            Net<span>ryx</span>
+        </div>
+    </div>
+
+    <div id="sidebarContent"></div>
+
+</aside>
+
+
+<!-- =========================================================
+     MAIN
+========================================================= -->
+
+<main class="main">
+
+<header class="topbar">
+
+    <button
+        class="menu-btn"
+        onclick="toggleMobileSidebar()">
+        ☰
+    </button>
+
+    <div
+        class="page-title"
+        id="pageTitle">
+        Dashboard
+    </div>
+
+    <div class="top-actions">
+
+        <!-- Dashboard selector -->
+        <select
+            id="dashboardSelector"
+            class="dashboard-select"
+            onchange="dashboardSelected(this.value)">
+        </select>
+
+        <!-- Notifications -->
+        <button
+            class="icon-btn"
+            title="Notifications"
+            onclick="showToast('No new notifications')">
+
+            🔔
+
+            <span class="notification-dot"></span>
+
+        </button>
+
+        <!-- Chat -->
+        <button
+            class="icon-btn"
+            title="Chat"
+            onclick="showToast('Chat opened')">
+
+            💬
+
+        </button>
+
+        <!-- Theme -->
+        <button
+            class="icon-btn"
+            id="themeButton"
+            title="Theme"
+            onclick="toggleTheme()">
+
+            🌙
+
+        </button>
+
+        <!-- Profile -->
+        <div class="profile">
+
+            <button
+                class="profile-btn"
+                onclick="toggleProfile()">
+
+                <div
+                    class="avatar"
+                    id="avatar">
+                    A
+                </div>
+
+                <div class="profile-info">
+
+                    <div
+                        class="profile-name"
+                        id="profileName">
+                        Admin
+                    </div>
+
+                    <div
+                        class="profile-role"
+                        id="profileRole">
+                        Administrator
+                    </div>
+
+                </div>
+
+                <span>⌄</span>
+
+            </button>
+
+            <div
+                class="profile-menu"
+                id="profileMenu">
+
+                <div class="profile-head">
+
+                    <div
+                        class="profile-name"
+                        id="profileMenuName">
+                        Admin
+                    </div>
+
+                    <div
+                        class="profile-role"
+                        id="profileMenuRole">
+                        Administrator
+                    </div>
+
+                </div>
+
+                <div
+                    class="profile-menu-item"
+                    onclick="openProfile()">
+
+                    👤 My Profile
+
+                </div>
+
+                <div
+                    class="profile-menu-item"
+                    onclick="openLayoutSettings()">
+
+                    ▦ Layout
+
+                </div>
+
+                <div
+                    class="profile-menu-item"
+                    onclick="toggleTheme()">
+
+                    ◐ Theme
+
+                </div>
+
+                <div
+                    class="profile-menu-item"
+                    onclick="logout()">
+
+                    ↪ Logout
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</header>
+
+
+<section
+    class="content"
+    id="content">
+</section>
+
+</main>
+
+</div>
+
+
+<!-- =========================================================
+     MODAL
+========================================================= -->
+
+<div
+    class="modal"
+    id="modal">
+
+    <div class="modal-box">
+
+        <div class="modal-head">
+
+            <div
+                class="modal-title"
+                id="modalTitle">
+                Modal
+            </div>
+
+            <button
+                class="close"
+                onclick="closeModal()">
+
+                ×
+
+            </button>
+
+        </div>
+
+        <div
+            class="modal-body"
+            id="modalBody">
+        </div>
+
+        <div
+            class="modal-footer"
+            id="modalFooter">
+        </div>
+
+    </div>
+
+</div>
+
+
+<div
+    class="toast"
+    id="toast">
+</div>
+
+
+<script>
+
+/* =========================================================
+   SECTORS
+========================================================= */
+
+const SECTORS = {
+
+    "E-Commerce": [
+        "Dashboard",
+        "Products",
+        "Customers",
+        "Orders",
+        "Payments",
+        "Returns",
+        "Inventory"
+    ],
+
+    "Retail": [
+        "Dashboard",
+        "Products",
+        "Customers",
+        "Sales",
+        "Inventory"
+    ],
+
+    "Finance & Accounting": [
+        "Dashboard",
+        "Accounts",
+        "Invoices",
+        "Expenses",
+        "Payments",
+        "Reports"
+    ],
+
+    "Banking & Payments": [
+        "Dashboard",
+        "Bank Accounts",
+        "Transactions",
+        "Reconciliation",
+        "Payments"
+    ],
+
+    "Sales & CRM": [
+        "Dashboard",
+        "Leads",
+        "Opportunities",
+        "Customers",
+        "Sales"
+    ],
+
+    "Purchasing & Procurement": [
+        "Dashboard",
+        "Suppliers",
+        "Purchase Requests",
+        "Purchase Orders",
+        "Goods Receipt",
+        "Payments"
+    ],
+
+    "Inventory & Warehouse": [
+        "Dashboard",
+        "Products",
+        "Warehouses",
+        "Stock",
+        "Receiving & Dispatch"
+    ],
+
+    "Real Estate": [
+        "Dashboard",
+        "Properties",
+        "Units",
+        "Tenants",
+        "Leases",
+        "Maintenance"
+    ],
+
+    "Hospital / Healthcare": [
+        "Dashboard",
+        "Patients",
+        "Doctors",
+        "Appointments",
+        "Admissions",
+        "Billing"
+    ],
+
+    "School / Education": [
+        "Dashboard",
+        "Students",
+        "Teachers",
+        "Classes",
+        "Attendance",
+        "Fees",
+        "Exams"
+    ],
+
+    "Restaurant / Food Service": [
+        "Dashboard",
+        "Menu",
+        "Tables",
+        "Orders",
+        "Kitchen",
+        "Billing"
+    ],
+
+    "Food Delivery": [
+        "Dashboard",
+        "Restaurants",
+        "Customers",
+        "Orders",
+        "Delivery",
+        "Delivery Partners"
+    ],
+
+    "Travel & Tourism": [
+        "Dashboard",
+        "Packages",
+        "Hotels",
+        "Transport",
+        "Bookings",
+        "Customers"
+    ],
+
+    "Booking & Reservations": [
+        "Dashboard",
+        "Services",
+        "Availability",
+        "Customers",
+        "Reservations",
+        "Payments"
+    ],
+
+    "Enterprise / Corporate": [
+        "Dashboard",
+        "Companies & Branches",
+        "Employees",
+        "Projects",
+        "Assets",
+        "Expenses"
+    ],
+
+    "HR & Payroll": [
+        "Dashboard",
+        "Employees",
+        "Attendance",
+        "Leave",
+        "Payroll"
+    ],
+
+    "Logistics & Transportation": [
+        "Dashboard",
+        "Shipments",
+        "Vehicles",
+        "Drivers",
+        "Routes",
+        "Tracking"
+    ],
+
+    "Manufacturing": [
+        "Dashboard",
+        "Products",
+        "Bill of Materials",
+        "Production",
+        "Quality Control",
+        "Inventory"
+    ],
+
+    "Construction": [
+        "Dashboard",
+        "Projects",
+        "Sites",
+        "Contractors",
+        "Materials",
+        "Expenses"
+    ],
+
+    "Hospitality / Hotels": [
+        "Dashboard",
+        "Rooms",
+        "Guests",
+        "Reservations",
+        "Housekeeping",
+        "Billing"
+    ]
+
+};
+
+
+/* =========================================================
+   DEMO / CURRENT USER CONFIG
+========================================================= */
+
+/*
+    ROLE DETECTION
+
+    Administrator = Super Admin
+
+    System Manager = Tenant Admin
+
+    Everyone else = Member
+*/
+
+let USER_NAME = "Guest";
+
+try {
+    USER_NAME = frappe.session.user || "Guest";
+} catch(e) {}
+
+
+let USER_ROLES = [];
+
+try {
+    USER_ROLES = frappe.user_roles || [];
+} catch(e) {}
+
+
+let ROLE = "Member";
+
+if(
+    USER_NAME === "Administrator" ||
+    USER_ROLES.includes("Administrator")
+){
+    ROLE = "Super Admin";
+}
+else if(
+    USER_ROLES.includes("System Manager")
+){
+    ROLE = "Admin";
+}
+
+
+/*
+    These are the interfaces currently assigned to
+    an Admin.
+
+    Later these should come from the tenant's plan
+    / interface-access DocType.
+*/
+
+const ADMIN_INTERFACES = [
+    "Travel & Tourism"
+];
+
+
+/*
+    Member access.
+
+    Later this should come from:
+
+    Netryx User Module Access
+*/
+
+const MEMBER_ACCESS = {
+
+    "Travel & Tourism": [
+        "Dashboard",
+        "Bookings",
+        "Customers"
+    ]
+
+};
+
+
+/*
+    Demo plan data.
+
+    Later this should come from your Plans DocType.
+*/
+
+const TENANT_PLAN = {
+
+    name: "Professional",
+
+    storage: 50,
+
+    usedStorage: 18.4
+
+};
+
+
+/* =========================================================
+   STATE
+========================================================= */
+
+let currentSector = null;
+let currentModule = "Dashboard";
+
+let currentLayout =
+    localStorage.getItem("netryx_layout") || "default";
+
+let darkMode =
+    localStorage.getItem("netryx_dark") === "1";
+
+
+/* =========================================================
+   INITIALIZE
+========================================================= */
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function(){
+
+        if(darkMode){
+
+            document.body.classList.add("dark");
+
+            document.getElementById(
+                "themeButton"
+            ).textContent = "☀️";
+
+        }
+
+        applyLayout();
+
+        setProfile();
+
+        buildSidebar();
+
+        buildDashboardSelector();
+
+        openInitialDashboard();
+
+    }
+);
+
+
+/* =========================================================
+   PROFILE
+========================================================= */
+
+function setProfile(){
+
+    let name = USER_NAME;
+
+    if(name === "Administrator"){
+        name = "Super Admin";
+    }
+    else{
+        name =
+            name
+                .split("@")[0]
+                .replace(/[._-]/g," ")
+                .replace(/\b\w/g,c => c.toUpperCase());
+    }
+
+    document.getElementById(
+        "profileName"
+    ).textContent = name;
+
+    document.getElementById(
+        "profileMenuName"
+    ).textContent = name;
+
+    document.getElementById(
+        "profileRole"
+    ).textContent = ROLE;
+
+    document.getElementById(
+        "profileMenuRole"
+    ).textContent = ROLE;
+
+    document.getElementById(
+        "avatar"
+    ).textContent =
+        name.charAt(0).toUpperCase();
+
+}
+
+
+/* =========================================================
+   AVAILABLE SECTORS
+========================================================= */
+
+function getAvailableSectors(){
+
+    if(ROLE === "Super Admin"){
+        return Object.keys(SECTORS);
+    }
+
+    if(ROLE === "Admin"){
+        return ADMIN_INTERFACES;
+    }
+
+    return Object.keys(MEMBER_ACCESS);
+}
+
+
+function getModulesForSector(sector){
+
+    if(ROLE === "Super Admin"){
+        return SECTORS[sector] || [];
+    }
+
+    if(ROLE === "Admin"){
+        return SECTORS[sector] || [];
+    }
+
+    return MEMBER_ACCESS[sector] || [];
+}
+
+
+/* =========================================================
+   SIDEBAR
+========================================================= */
+
+function buildSidebar(){
+
+    const el =
+        document.getElementById(
+            "sidebarContent"
+        );
+
+    let html = "";
+
+
+    /* =========================
+       SUPER ADMIN
+    ========================= */
+
+    if(ROLE === "Super Admin"){
+
+        html += `
+            <div class="sidebar-section">
+                SUPER ADMIN
+            </div>
+
+            ${navItem(
+                "Dashboard",
+                "🏠",
+                "super-dashboard"
+            )}
+
+            ${navItem(
+                "Tenants",
+                "🏢",
+                "tenants"
+            )}
+
+            ${navItem(
+                "Plans",
+                "📋",
+                "plans"
+            )}
+
+            ${navItem(
+                "Billing",
+                "💳",
+                "billing"
+            )}
+        `;
+    }
+
+
+    /* =========================
+       MAIN
+    ========================= */
+
+    html += `
+        <div class="sidebar-section">
+            MAIN
+        </div>
+
+        ${navItem(
+            "Dashboard",
+            "🏠",
+            "main-dashboard"
+        )}
+
+        ${navItem(
+            "Applications",
+            "▦",
+            "applications"
+        )}
+
+        ${navItem(
+            "Workflow & Approvals",
+            "✓",
+            "workflow"
+        )}
+    `;
+
+
+    /* =========================
+       APPLICATIONS
+    ========================= */
+
+    const sectors =
+        getAvailableSectors();
+
+    if(sectors.length){
+
+        html += `
+            <div class="sidebar-section">
+                APPLICATIONS
+            </div>
+        `;
+
+        sectors.forEach(
+            function(sector){
+
+                const id =
+                    sectorId(sector);
+
+                html += `
+
+                    <div
+                        class="nav-item"
+                        data-sector-nav="${escapeAttr(sector)}"
+                        onclick="toggleSector('${escapeJS(sector)}')">
+
+                        <span class="nav-icon">
+                            ${sectorIcon(sector)}
+                        </span>
+
+                        <span>
+                            ${escapeHTML(sector)}
+                        </span>
+
+                        <span class="nav-arrow">
+                            ▸
+                        </span>
+
+                    </div>
+
+                    <div
+                        class="submenu"
+                        id="${id}">
+
+                        ${getModulesForSector(sector)
+                            .map(
+                                function(module){
+
+                                    return `
+
+                                        <div
+                                            class="sub-item"
+                                            data-module-nav="${escapeAttr(module)}"
+                                            onclick="openModule(
+                                                '${escapeJS(sector)}',
+                                                '${escapeJS(module)}'
+                                            )">
+
+                                            ${escapeHTML(module)}
+
+                                        </div>
+
+                                    `;
+
+                                }
+                            )
+                            .join("")}
+
+                    </div>
+                `;
+
+            }
+        );
+
+    }
+
+
+    el.innerHTML = html;
+
+}
+
+
+/* =========================================================
+   NAV ITEM
+========================================================= */
+
+function navItem(
+    label,
+    icon,
+    action
+){
+
+    return `
+
+        <div
+            class="nav-item"
+            onclick="openNav('${action}')">
+
+            <span class="nav-icon">
+                ${icon}
+            </span>
+
+            <span>
+                ${escapeHTML(label)}
+            </span>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   SECTOR ID
+========================================================= */
+
+function sectorId(sector){
+
+    return (
+        "sector-" +
+        sector
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g,"-")
+    );
+
+}
+
+
+/* =========================================================
+   SECTOR TOGGLE
+========================================================= */
+
+function toggleSector(sector){
+
+    const menu =
+        document.getElementById(
+            sectorId(sector)
+        );
+
+    if(!menu){
+        return;
+    }
+
+    menu.classList.toggle("open");
+
+}
+
+
+/* =========================================================
+   OPEN MODULE
+========================================================= */
+
+function openModule(
+    sector,
+    module
+){
+
+    currentSector = sector;
+
+    currentModule = module;
+
+    document.getElementById(
+        "pageTitle"
+    ).textContent =
+        module === "Dashboard"
+            ? sector + " Dashboard"
+            : module;
+
+    markActiveModule(
+        sector,
+        module
+    );
+
+    if(module === "Dashboard"){
+
+        renderSectorDashboard(
+            sector
+        );
+
+    }
+    else{
+
+        renderModulePage(
+            sector,
+            module
+        );
+
+    }
+
+    closeMobileSidebar();
+
+}
+
+
+/* =========================================================
+   OPEN NAV
+========================================================= */
+
+function openNav(action){
+
+    clearActiveNav();
+
+    if(action === "super-dashboard"){
+
+        currentSector = null;
+
+        currentModule = "Dashboard";
+
+        document.getElementById(
+            "pageTitle"
+        ).textContent =
+            "Super Admin Dashboard";
+
+        renderSuperAdminDashboard();
+
+        return;
+    }
+
+
+    if(action === "main-dashboard"){
+
+        currentSector = null;
+
+        currentModule = "Dashboard";
+
+        document.getElementById(
+            "pageTitle"
+        ).textContent =
+            "Dashboard";
+
+        renderMainDashboard();
+
+        return;
+    }
+
+
+    if(action === "tenants"){
+
+        document.getElementById(
+            "pageTitle"
+        ).textContent =
+            "Tenants";
+
+        renderTenants();
+
+        return;
+    }
+
+
+    if(action === "plans"){
+
+        document.getElementById(
+            "pageTitle"
+        ).textContent =
+            "Plans";
+
+        renderPlans();
+
+        return;
+    }
+
+
+    if(action === "billing"){
+
+        document.getElementById(
+            "pageTitle"
+        ).textContent =
+            "Billing";
+
+        renderBilling();
+
+        return;
+    }
+
+
+    if(action === "applications"){
+
+        document.getElementById(
+            "pageTitle"
+        ).textContent =
+            "Applications";
+
+        renderApplications();
+
+        return;
+    }
+
+
+    if(action === "workflow"){
+
+        document.getElementById(
+            "pageTitle"
+        ).textContent =
+            "Workflow & Approvals";
+
+        renderWorkflow();
+
+        return;
+    }
+
+}
+
+
+/* =========================================================
+   ACTIVE NAV
+========================================================= */
+
+function clearActiveNav(){
+
+    document
+        .querySelectorAll(".nav-item")
+        .forEach(
+            el => el.classList.remove("active")
+        );
+
+    document
+        .querySelectorAll(".sub-item")
+        .forEach(
+            el => el.classList.remove("active")
+        );
+
+}
+
+
+function markActiveModule(
+    sector,
+    module
+){
+
+    clearActiveNav();
+
+    document
+        .querySelectorAll(
+            "[data-sector-nav]"
+        )
+        .forEach(
+            el => {
+
+                if(
+                    el.getAttribute(
+                        "data-sector-nav"
+                    ) === sector
+                ){
+
+                    el.classList.add(
+                        "active"
+                    );
+
+                }
+
+            }
+        );
+
+    document
+        .querySelectorAll(
+            ".sub-item"
+        )
+        .forEach(
+            el => {
+
+                if(
+                    el.getAttribute(
+                        "data-module-nav"
+                    ) === module
+                ){
+
+                    el.classList.add(
+                        "active"
+                    );
+
+                }
+
+            }
+        );
+
+}
+
+
+/* =========================================================
+   DASHBOARD SELECTOR
+========================================================= */
+
+function buildDashboardSelector(){
+
+    const select =
+        document.getElementById(
+            "dashboardSelector"
+        );
+
+    let options = "";
+
+
+    if(ROLE === "Super Admin"){
+
+        options += `
+            <option value="super">
+                Super Admin Dashboard
+            </option>
+        `;
+
+        Object.keys(SECTORS)
+            .forEach(
+                sector => {
+
+                    options += `
+                        <option
+                            value="sector:${encodeURIComponent(sector)}">
+
+                            ${escapeHTML(sector)} Dashboard
+
+                        </option>
+                    `;
+
+                }
+            );
+
+    }
+    else{
+
+        getAvailableSectors()
+            .forEach(
+                sector => {
+
+                    options += `
+                        <option
+                            value="sector:${encodeURIComponent(sector)}">
+
+                            ${escapeHTML(sector)} Dashboard
+
+                        </option>
+                    `;
+
+                }
+            );
+
+    }
+
+
+    select.innerHTML = options;
+
+}
+
+
+function dashboardSelected(value){
+
+    if(value === "super"){
+
+        if(ROLE !== "Super Admin"){
+            return;
+        }
+
+        openNav("super-dashboard");
+
+        return;
+    }
+
+
+    if(value.startsWith("sector:")){
+
+        const sector =
+            decodeURIComponent(
+                value.substring(7)
+            );
+
+        openModule(
+            sector,
+            "Dashboard"
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   INITIAL DASHBOARD
+========================================================= */
+
+function openInitialDashboard(){
+
+    if(ROLE === "Super Admin"){
+
+        document.getElementById(
+            "dashboardSelector"
+        ).value = "super";
+
+        openNav(
+            "super-dashboard"
+        );
+
+        return;
+    }
+
+
+    const sectors =
+        getAvailableSectors();
+
+    if(sectors.length){
+
+        const sector =
+            sectors[0];
+
+        document.getElementById(
+            "dashboardSelector"
+        ).value =
+            "sector:" +
+            encodeURIComponent(
+                sector
+            );
+
+        openModule(
+            sector,
+            "Dashboard"
+        );
+
+        return;
+    }
+
+
+    renderNoAccess();
+
+}
+
+
+/* =========================================================
+   SUPER ADMIN DASHBOARD
+========================================================= */
+
+function renderSuperAdminDashboard(){
+
+    const tenants = 24;
+    const activeTenants = 21;
+    const users = 384;
+    const subscriptions = 21;
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            Super Admin / Dashboard
+        </div>
+
+        <div class="heading">
+            Super Admin Dashboard
+        </div>
+
+        <div class="subheading">
+            Platform overview, tenant health, subscriptions and system activity.
+        </div>
+
+
+        <div class="cards">
+
+            ${statCard(
+                "Total Tenants",
+                tenants,
+                "🏢",
+                "+3 this month"
+            )}
+
+            ${statCard(
+                "Active Tenants",
+                activeTenants,
+                "✓",
+                "+2 this month"
+            )}
+
+            ${statCard(
+                "Total Users",
+                users,
+                "👥",
+                "+28 this month"
+            )}
+
+            ${statCard(
+                "Active Subscriptions",
+                subscriptions,
+                "💳",
+                "87.5% of tenants"
+            )}
+
+        </div>
+
+
+        <div class="dashboard-grid">
+
+            <div class="card panel">
+
+                <div class="card-title">
+                    Recent Tenants
+                </div>
+
+                <table class="table">
+
+                    <thead>
+                        <tr>
+                            <th>Tenant</th>
+                            <th>Plan</th>
+                            <th>Users</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        <tr>
+                            <td>TravelPro</td>
+                            <td>Professional</td>
+                            <td>24</td>
+                            <td>
+                                <span class="badge green">
+                                    Active
+                                </span>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Urban Retail</td>
+                            <td>Business</td>
+                            <td>41</td>
+                            <td>
+                                <span class="badge green">
+                                    Active
+                                </span>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Medicare Plus</td>
+                            <td>Enterprise</td>
+                            <td>67</td>
+                            <td>
+                                <span class="badge green">
+                                    Active
+                                </span>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>BuildRight</td>
+                            <td>Starter</td>
+                            <td>9</td>
+                            <td>
+                                <span class="badge">
+                                    Trial
+                                </span>
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+
+            <div class="card panel">
+
+                <div class="card-title">
+                    Plan Distribution
+                </div>
+
+                ${planBar(
+                    "Enterprise",
+                    5,
+                    24
+                )}
+
+                ${planBar(
+                    "Professional",
+                    9,
+                    24
+                )}
+
+                ${planBar(
+                    "Business",
+                    7,
+                    24
+                )}
+
+                ${planBar(
+                    "Starter",
+                    3,
+                    24
+                )}
+
+            </div>
+
+        </div>
+
+
+        <div class="dashboard-grid">
+
+            <div class="card panel">
+
+                <div class="card-title">
+                    Platform Activity
+                </div>
+
+                <table class="table">
+
+                    <thead>
+                        <tr>
+                            <th>Activity</th>
+                            <th>Tenant</th>
+                            <th>Time</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        <tr>
+                            <td>New tenant created</td>
+                            <td>TravelPro</td>
+                            <td>12 min ago</td>
+                            <td>
+                                <span class="badge green">
+                                    Completed
+                                </span>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Plan upgraded</td>
+                            <td>Urban Retail</td>
+                            <td>37 min ago</td>
+                            <td>
+                                <span class="badge green">
+                                    Completed
+                                </span>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Subscription renewal</td>
+                            <td>Medicare Plus</td>
+                            <td>1 hr ago</td>
+                            <td>
+                                <span class="badge green">
+                                    Completed
+                                </span>
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+
+            <div class="card panel">
+
+                <div class="card-title">
+                    System Status
+                </div>
+
+                ${statusRow(
+                    "Application",
+                    "Operational"
+                )}
+
+                ${statusRow(
+                    "Database",
+                    "Operational"
+                )}
+
+                ${statusRow(
+                    "Background Jobs",
+                    "Operational"
+                )}
+
+                ${statusRow(
+                    "Storage",
+                    "Operational"
+                )}
+
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   MAIN DASHBOARD
+========================================================= */
+
+function renderMainDashboard(){
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            Main / Dashboard
+        </div>
+
+        <div class="heading">
+            Dashboard
+        </div>
+
+        <div class="subheading">
+            Welcome to Netryx.
+        </div>
+
+
+        <div class="cards">
+
+            ${statCard(
+                "Applications",
+                getAvailableSectors().length,
+                "▦",
+                "Available to you"
+            )}
+
+            ${statCard(
+                "Modules",
+                countAvailableModules(),
+                "◈",
+                "Enabled modules"
+            )}
+
+            ${statCard(
+                "Pending Approvals",
+                8,
+                "✓",
+                "Requires attention"
+            )}
+
+            ${statCard(
+                "Notifications",
+                4,
+                "🔔",
+                "Unread"
+            )}
+
+        </div>
+
+
+        <div class="card panel" style="margin-top:17px">
+
+            <div class="card-title">
+                Available Applications
+            </div>
+
+            <div class="module-grid">
+
+                ${getAvailableSectors()
+                    .map(
+                        sector => `
+
+                            <div
+                                class="module-card card"
+                                onclick="openModule(
+                                    '${escapeJS(sector)}',
+                                    'Dashboard'
+                                )">
+
+                                <div class="module-icon">
+                                    ${sectorIcon(sector)}
+                                </div>
+
+                                <div class="module-name">
+                                    ${escapeHTML(sector)}
+                                </div>
+
+                                <div class="module-description">
+                                    ${getModulesForSector(sector).length}
+                                    available modules
+                                </div>
+
+                            </div>
+
+                        `
+                    )
+                    .join("")}
+
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   SECTOR DASHBOARD
+========================================================= */
+
+function renderSectorDashboard(sector){
+
+    const modules =
+        getModulesForSector(sector);
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            Applications / ${escapeHTML(sector)}
+        </div>
+
+        <div class="heading">
+            ${escapeHTML(sector)}
+        </div>
+
+        <div class="subheading">
+            Dashboard and operational overview for ${escapeHTML(sector)}.
+        </div>
+
+
+        <div class="cards">
+
+            ${statCard(
+                "Total Records",
+                "1,284",
+                "▦",
+                "+8.4% this month"
+            )}
+
+            ${statCard(
+                "Active",
+                "926",
+                "✓",
+                "+4.2% this month"
+            )}
+
+            ${statCard(
+                "Pending",
+                "42",
+                "◷",
+                "Requires attention"
+            )}
+
+            ${statCard(
+                "Completed",
+                "316",
+                "✓",
+                "+12.7% this month"
+            )}
+
+        </div>
+
+
+        <div class="card panel" style="margin-top:17px">
+
+            <div class="card-title">
+                ${escapeHTML(sector)} Modules
+            </div>
+
+            <div class="module-grid">
+
+                ${modules
+                    .map(
+                        module => `
+
+                            <div
+                                class="module-card card"
+                                onclick="openModule(
+                                    '${escapeJS(sector)}',
+                                    '${escapeJS(module)}'
+                                )">
+
+                                <div class="module-icon">
+                                    ${moduleIcon(module)}
+                                </div>
+
+                                <div class="module-name">
+                                    ${escapeHTML(module)}
+                                </div>
+
+                                <div class="module-description">
+                                    Open ${escapeHTML(module)}
+                                    management.
+                                </div>
+
+                            </div>
+
+                        `
+                    )
+                    .join("")}
+
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   MODULE PAGE
+========================================================= */
+
+function renderModulePage(
+    sector,
+    module
+){
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            ${escapeHTML(sector)}
+            /
+            ${escapeHTML(module)}
+        </div>
+
+        <div class="heading">
+            ${escapeHTML(module)}
+        </div>
+
+        <div class="subheading">
+            ${escapeHTML(sector)}
+            management interface.
+        </div>
+
+
+        <div class="module-page card">
+
+            <div class="module-page-icon">
+                ${moduleIcon(module)}
+            </div>
+
+            <h2>
+                ${escapeHTML(module)}
+            </h2>
+
+            <p>
+                This is the dedicated
+                ${escapeHTML(module)}
+                interface for
+                ${escapeHTML(sector)}.
+            </p>
+
+            <div style="margin-top:20px">
+
+                <button
+                    class="btn btn-primary"
+                    onclick="showToast(
+                        '${escapeJS(module)} module opened'
+                    )">
+
+                    + Create ${escapeHTML(
+                        module
+                    )}
+
+                </button>
+
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   APPLICATIONS
+========================================================= */
+
+function renderApplications(){
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            Main / Applications
+        </div>
+
+        <div class="heading">
+            Applications
+        </div>
+
+        <div class="subheading">
+            Access the interfaces available to your account.
+        </div>
+
+
+        <div class="module-grid">
+
+            ${getAvailableSectors()
+                .map(
+                    sector => `
+
+                        <div
+                            class="module-card card"
+                            onclick="openModule(
+                                '${escapeJS(sector)}',
+                                'Dashboard'
+                            )">
+
+                            <div class="module-icon">
+                                ${sectorIcon(sector)}
+                            </div>
+
+                            <div class="module-name">
+                                ${escapeHTML(sector)}
+                            </div>
+
+                            <div class="module-description">
+                                ${getModulesForSector(sector).length}
+                                modules
+                            </div>
+
+                        </div>
+
+                    `
+                )
+                .join("")}
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   WORKFLOW
+========================================================= */
+
+function renderWorkflow(){
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            Main / Workflow & Approvals
+        </div>
+
+        <div class="heading">
+            Workflow & Approvals
+        </div>
+
+        <div class="subheading">
+            Review pending business actions and approvals.
+        </div>
+
+
+        <div class="card panel" style="margin-top:24px">
+
+            <div class="toolbar">
+
+                <div class="card-title">
+                    Pending Approvals
+                </div>
+
+                <button
+                    class="btn btn-primary"
+                    onclick="showToast(
+                        'Approval workflow opened'
+                    )">
+
+                    Review
+
+                </button>
+
+            </div>
+
+
+            <table class="table">
+
+                <thead>
+
+                    <tr>
+                        <th>Request</th>
+                        <th>Requested By</th>
+                        <th>Department</th>
+                        <th>Status</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    <tr>
+                        <td>Purchase Order #1024</td>
+                        <td>Rahul</td>
+                        <td>Procurement</td>
+                        <td>
+                            <span class="badge">
+                                Pending
+                            </span>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>Expense #784</td>
+                        <td>Priya</td>
+                        <td>Finance</td>
+                        <td>
+                            <span class="badge">
+                                Pending
+                            </span>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>Leave Request #91</td>
+                        <td>Amit</td>
+                        <td>HR</td>
+                        <td>
+                            <span class="badge">
+                                Pending
+                            </span>
+                        </td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   TENANTS
+========================================================= */
+
+function renderTenants(){
+
+    if(ROLE !== "Super Admin"){
+        renderAccessDenied();
+        return;
+    }
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            Super Admin / Tenants
+        </div>
+
+        <div class="heading">
+            Tenants
+        </div>
+
+        <div class="subheading">
+            Manage customer organizations and their ERP environments.
+        </div>
+
+
+        <div class="toolbar">
+
+            <div class="toolbar-left">
+
+                <input
+                    class="search"
+                    placeholder="Search tenants..."
+                    oninput="filterTable(
+                        this,
+                        'tenantTable'
+                    )">
+
+            </div>
+
+            <button
+                class="btn btn-primary"
+                onclick="openAddTenant()">
+
+                + Add Tenant
+
+            </button>
+
+        </div>
+
+
+        <div class="card panel">
+
+            <table
+                class="table"
+                id="tenantTable">
+
+                <thead>
+
+                    <tr>
+                        <th>Tenant</th>
+                        <th>Domain</th>
+                        <th>Plan</th>
+                        <th>Users</th>
+                        <th>Storage</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    <tr>
+                        <td>TravelPro</td>
+                        <td>travelpro</td>
+                        <td>Professional</td>
+                        <td>24</td>
+                        <td>18.4 / 50 GB</td>
+                        <td>
+                            <span class="badge green">
+                                Active
+                            </span>
+                        </td>
+                        <td>
+                            <button
+                                class="btn btn-secondary"
+                                onclick="showToast(
+                                    'Tenant opened'
+                                )">
+
+                                Open
+
+                            </button>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>Urban Retail</td>
+                        <td>urbanretail</td>
+                        <td>Business</td>
+                        <td>41</td>
+                        <td>32 / 100 GB</td>
+                        <td>
+                            <span class="badge green">
+                                Active
+                            </span>
+                        </td>
+                        <td>
+                            <button
+                                class="btn btn-secondary">
+
+                                Open
+
+                            </button>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>Medicare Plus</td>
+                        <td>medicare</td>
+                        <td>Enterprise</td>
+                        <td>67</td>
+                        <td>84 / 500 GB</td>
+                        <td>
+                            <span class="badge green">
+                                Active
+                            </span>
+                        </td>
+                        <td>
+                            <button
+                                class="btn btn-secondary">
+
+                                Open
+
+                            </button>
+                        </td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   PLANS
+========================================================= */
+
+function renderPlans(){
+
+    if(ROLE !== "Super Admin"){
+        renderAccessDenied();
+        return;
+    }
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            Super Admin / Plans
+        </div>
+
+        <div class="heading">
+            Plans
+        </div>
+
+        <div class="subheading">
+            Manage Netryx subscription plans and their limits.
+        </div>
+
+
+        <div class="module-grid">
+
+            ${planCard(
+                "Starter",
+                "10 GB",
+                "5 users",
+                "5 interfaces"
+            )}
+
+            ${planCard(
+                "Business",
+                "100 GB",
+                "25 users",
+                "10 interfaces"
+            )}
+
+            ${planCard(
+                "Professional",
+                "50 GB",
+                "50 users",
+                "All standard interfaces"
+            )}
+
+            ${planCard(
+                "Enterprise",
+                "500 GB",
+                "Unlimited",
+                "All interfaces"
+            )}
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   BILLING
+========================================================= */
+
+function renderBilling(){
+
+    if(ROLE !== "Super Admin"){
+        renderAccessDenied();
+        return;
+    }
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            Super Admin / Billing
+        </div>
+
+        <div class="heading">
+            Billing
+        </div>
+
+        <div class="subheading">
+            Subscription revenue and billing overview.
+        </div>
+
+
+        <div class="cards">
+
+            ${statCard(
+                "Monthly Revenue",
+                "₹4.82L",
+                "₹",
+                "+12.4%"
+            )}
+
+            ${statCard(
+                "Annual Revenue",
+                "₹57.8L",
+                "₹",
+                "+18.2%"
+            )}
+
+            ${statCard(
+                "Pending Payments",
+                "7",
+                "◷",
+                "Requires attention"
+            )}
+
+            ${statCard(
+                "Renewals",
+                "13",
+                "↻",
+                "This month"
+            )}
+
+        </div>
+
+
+        <div class="card panel" style="margin-top:17px">
+
+            <div class="card-title">
+                Recent Billing Activity
+            </div>
+
+            <table class="table">
+
+                <thead>
+                    <tr>
+                        <th>Tenant</th>
+                        <th>Plan</th>
+                        <th>Amount</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <tr>
+                        <td>TravelPro</td>
+                        <td>Professional</td>
+                        <td>₹4,999</td>
+                        <td>03 Dec 2026</td>
+                        <td>
+                            <span class="badge green">
+                                Paid
+                            </span>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>Urban Retail</td>
+                        <td>Business</td>
+                        <td>₹7,999</td>
+                        <td>02 Dec 2026</td>
+                        <td>
+                            <span class="badge green">
+                                Paid
+                            </span>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>BuildRight</td>
+                        <td>Starter</td>
+                        <td>₹2,499</td>
+                        <td>01 Dec 2026</td>
+                        <td>
+                            <span class="badge">
+                                Pending
+                            </span>
+                        </td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   ADD TENANT
+========================================================= */
+
+function openAddTenant(){
+
+    openModal(
+        "Add Tenant",
+        `
+
+            <div class="form-grid">
+
+                <div class="form-group">
+                    <label class="form-label">
+                        Company Name
+                    </label>
+
+                    <input
+                        class="form-control"
+                        id="tenantCompany"
+                        placeholder="Company name">
+
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">
+                        Subdomain
+                    </label>
+
+                    <input
+                        class="form-control"
+                        id="tenantDomain"
+                        placeholder="company">
+
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">
+                        Admin Name
+                    </label>
+
+                    <input
+                        class="form-control"
+                        id="tenantAdmin"
+                        placeholder="Admin name">
+
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">
+                        Admin Email
+                    </label>
+
+                    <input
+                        class="form-control"
+                        id="tenantEmail"
+                        type="email"
+                        placeholder="admin@example.com">
+
+                </div>
+
+                <div class="form-group full">
+
+                    <label class="form-label">
+                        Plan
+                    </label>
+
+                    <select
+                        class="form-control"
+                        id="tenantPlan">
+
+                        <option>Starter</option>
+                        <option>Business</option>
+                        <option selected>
+                            Professional
+                        </option>
+                        <option>Enterprise</option>
+
+                    </select>
+
+                </div>
+
+            </div>
+
+        `,
+        `
+
+            <button
+                class="btn btn-secondary"
+                onclick="closeModal()">
+
+                Cancel
+
+            </button>
+
+            <button
+                class="btn btn-primary"
+                onclick="createTenant()">
+
+                Create Tenant
+
+            </button>
+
+        `
+    );
+
+}
+
+
+/* =========================================================
+   CREATE TENANT
+========================================================= */
+
+function createTenant(){
+
+    const company =
+        document.getElementById(
+            "tenantCompany"
+        ).value.trim();
+
+    if(!company){
+
+        showToast(
+            "Company name is required"
+        );
+
+        return;
+
+    }
+
+    closeModal();
+
+    showToast(
+        "Tenant created successfully"
+    );
+
+}
+
+
+/* =========================================================
+   ADD USER
+========================================================= */
+
+function openAddUser(){
+
+    /*
+       IMPORTANT:
+       There is deliberately NO ROLE DROPDOWN here.
+
+       The role is determined by the tenant/user
+       permission model.
+    */
+
+    let modules = [];
+
+    getAvailableSectors()
+        .forEach(
+            sector => {
+
+                getModulesForSector(
+                    sector
+                ).forEach(
+                    module => {
+
+                        if(
+                            module !== "Dashboard"
+                        ){
+
+                            modules.push(
+                                sector +
+                                " / " +
+                                module
+                            );
+
+                        }
+
+                    }
+                );
+
+            }
+        );
+
+
+    openModal(
+        "Add User",
+        `
+
+            <div class="form-grid">
+
+                <div class="form-group">
+
+                    <label class="form-label">
+                        First Name
+                    </label>
+
+                    <input
+                        class="form-control"
+                        id="newUserFirstName"
+                        placeholder="First name">
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label class="form-label">
+                        Last Name
+                    </label>
+
+                    <input
+                        class="form-control"
+                        id="newUserLastName"
+                        placeholder="Last name">
+
+                </div>
+
+
+                <div class="form-group full">
+
+                    <label class="form-label">
+                        Email
+                    </label>
+
+                    <input
+                        class="form-control"
+                        id="newUserEmail"
+                        type="email"
+                        placeholder="user@example.com">
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label class="form-label">
+                        Password
+                    </label>
+
+                    <input
+                        class="form-control"
+                        id="newUserPassword"
+                        type="password"
+                        placeholder="Password">
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label class="form-label">
+                        Confirm Password
+                    </label>
+
+                    <input
+                        class="form-control"
+                        id="newUserPassword2"
+                        type="password"
+                        placeholder="Confirm password">
+
+                </div>
+
+
+                <div class="form-group full">
+
+                    <label class="form-label">
+                        Interface / Module Access
+                    </label>
+
+                    <div class="check-grid">
+
+                        ${modules
+                            .map(
+                                item => `
+
+                                    <label class="check">
+
+                                        <input
+                                            type="checkbox"
+                                            name="moduleAccess"
+                                            value="${escapeAttr(item)}">
+
+                                        ${escapeHTML(item)}
+
+                                    </label>
+
+                                `
+                            )
+                            .join("")}
+
+                    </div>
+
+                </div>
+
+                ${
+                    ROLE === "Admin"
+                    ? `
+
+                        <div class="form-group full">
+
+                            <label class="form-label">
+                                Storage
+                            </label>
+
+                            <div class="storage-row">
+
+                                <span>
+                                    Plan:
+                                    ${escapeHTML(
+                                        TENANT_PLAN.name
+                                    )}
+                                </span>
+
+                                <span>
+                                    ${TENANT_PLAN.usedStorage}
+                                    GB /
+                                    ${TENANT_PLAN.storage}
+                                    GB
+                                </span>
+
+                            </div>
+
+                            <div class="progress">
+
+                                <div
+                                    class="progress-bar"
+                                    style="width:${(
+                                        TENANT_PLAN.usedStorage /
+                                        TENANT_PLAN.storage *
+                                        100
+                                    )}%">
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    `
+                    : ""
+                }
+
+            </div>
+
+        `,
+        `
+
+            <button
+                class="btn btn-secondary"
+                onclick="closeModal()">
+
+                Cancel
+
+            </button>
+
+            <button
+                class="btn btn-primary"
+                onclick="createUser()">
+
+                Create User
+
+            </button>
+
+        `
+    );
+
+}
+
+
+/* =========================================================
+   CREATE USER
+========================================================= */
+
+function createUser(){
+
+    const firstName =
+        document.getElementById(
+            "newUserFirstName"
+        ).value.trim();
+
+    const email =
+        document.getElementById(
+            "newUserEmail"
+        ).value.trim();
+
+    const password =
+        document.getElementById(
+            "newUserPassword"
+        ).value;
+
+    const password2 =
+        document.getElementById(
+            "newUserPassword2"
+        ).value;
+
+
+    if(!firstName || !email || !password){
+
+        showToast(
+            "Please fill all required fields"
+        );
+
+        return;
+
+    }
+
+
+    if(password !== password2){
+
+        showToast(
+            "Passwords do not match"
+        );
+
+        return;
+
+    }
+
+
+    /*
+       The UI is ready for the backend create_staff API.
+
+       If your Netryx User Module Access DocType is installed,
+       this can be connected directly to:
+
+       netryx.api.create_staff
+    */
+
+    closeModal();
+
+    showToast(
+        "User form submitted successfully"
+    );
+
+}
+
+
+/* =========================================================
+   STORAGE
+========================================================= */
+
+function renderStorage(){
+
+    if(ROLE !== "Admin"){
+
+        showToast(
+            "Storage is available only to Admin"
+        );
+
+        return;
+
+    }
+
+    const percentage =
+        (
+            TENANT_PLAN.usedStorage /
+            TENANT_PLAN.storage
+        ) * 100;
+
+
+    openModal(
+        "Tenant Storage",
+        `
+
+            <div class="storage">
+
+                <div class="storage-number">
+                    ${TENANT_PLAN.usedStorage}
+                    GB
+                </div>
+
+                <div class="storage-row">
+
+                    <span>
+                        Used
+                    </span>
+
+                    <span>
+                        ${TENANT_PLAN.storage}
+                        GB total
+                    </span>
+
+                </div>
+
+                <div class="progress">
+
+                    <div
+                        class="progress-bar"
+                        style="width:${percentage}%">
+                    </div>
+
+                </div>
+
+                <div
+                    style="
+                    margin-top:12px;
+                    color:var(--muted);
+                    font-size:10px">
+
+                    Plan:
+                    <strong>
+                        ${TENANT_PLAN.name}
+                    </strong>
+
+                </div>
+
+            </div>
+
+        `,
+        `
+
+            <button
+                class="btn btn-secondary"
+                onclick="closeModal()">
+
+                Close
+
+            </button>
+
+        `
+    );
+
+}
+
+
+/* =========================================================
+   PROFILE PAGE
+========================================================= */
+
+function openProfile(){
+
+    closeProfile();
+
+    document.getElementById(
+        "pageTitle"
+    ).textContent = "My Profile";
+
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="breadcrumb">
+            Profile / My Profile
+        </div>
+
+        <div class="heading">
+            My Profile
+        </div>
+
+        <div class="subheading">
+            Manage your Netryx account information.
+        </div>
+
+
+        <div class="profile-page">
+
+            <div class="card profile-card">
+
+                <div class="profile-large">
+
+                    <div class="profile-large-avatar">
+                        ${escapeHTML(
+                            USER_NAME
+                                .charAt(0)
+                                .toUpperCase()
+                        )}
+                    </div>
+
+                    <div>
+
+                        <div class="profile-large-name">
+                            ${escapeHTML(
+                                USER_NAME === "Administrator"
+                                    ? "Super Admin"
+                                    : USER_NAME
+                            )}
+                        </div>
+
+                        <div class="profile-large-role">
+                            ${escapeHTML(ROLE)}
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div style="margin-top:22px">
+
+                    <div class="form-grid">
+
+                        <div class="form-group">
+
+                            <label class="form-label">
+                                Name
+                            </label>
+
+                            <input
+                                class="form-control"
+                                value="${escapeAttr(
+                                    USER_NAME
+                                )}">
+
+                        </div>
+
+
+                        <div class="form-group">
+
+                            <label class="form-label">
+                                Email
+                            </label>
+
+                            <input
+                                class="form-control"
+                                value="${escapeAttr(
+                                    USER_NAME
+                                )}">
+
+                        </div>
+
+                    </div>
+
+
+                    <button
+                        class="btn btn-primary"
+                        onclick="showToast(
+                            'Profile updated'
+                        )">
+
+                        Save Changes
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   LAYOUT SETTINGS
+========================================================= */
+
+function openLayoutSettings(){
+
+    closeProfile();
+
+    openModal(
+        "Choose Layout",
+        `
+
+            <div class="layout-options">
+
+                ${layoutOption(
+                    "default",
+                    "Default",
+                    "Classic sidebar + top header"
+                )}
+
+                ${layoutOption(
+                    "compact",
+                    "Compact",
+                    "Collapsed icon sidebar"
+                )}
+
+                ${layoutOption(
+                    "horizontal",
+                    "Horizontal",
+                    "Top navigation layout"
+                )}
+
+                ${layoutOption(
+                    "boxed",
+                    "Boxed",
+                    "Contained dashboard layout"
+                )}
+
+            </div>
+
+        `,
+        `
+
+            <button
+                class="btn btn-secondary"
+                onclick="closeModal()">
+
+                Close
+
+            </button>
+
+        `
+    );
+
+}
+
+
+function layoutOption(
+    id,
+    name,
+    description
+){
+
+    const selected =
+        currentLayout === id
+            ? "selected"
+            : "";
+
+    return `
+
+        <div
+            class="layout-option ${selected}"
+            onclick="selectLayout('${id}')">
+
+            <div class="layout-preview">
+
+                <div class="preview-side"></div>
+
+                <div class="preview-main">
+
+                    <div class="preview-line"></div>
+
+                    <div
+                        class="preview-line"
+                        style="width:70%">
+                    </div>
+
+                    <div
+                        class="preview-line"
+                        style="width:45%">
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="layout-name">
+                ${name}
+            </div>
+
+            <div class="layout-desc">
+                ${description}
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+function selectLayout(layout){
+
+    currentLayout = layout;
+
+    localStorage.setItem(
+        "netryx_layout",
+        layout
+    );
+
+    applyLayout();
+
+    closeModal();
+
+    showToast(
+        "Layout changed to " +
+        layout
+    );
+
+}
+
+
+function applyLayout(){
+
+    document.body.classList.remove(
+        "layout-compact",
+        "layout-horizontal",
+        "layout-boxed"
+    );
+
+    if(currentLayout === "compact"){
+
+        document.body.classList.add(
+            "layout-compact"
+        );
+
+    }
+
+    if(currentLayout === "horizontal"){
+
+        document.body.classList.add(
+            "layout-horizontal"
+        );
+
+    }
+
+    if(currentLayout === "boxed"){
+
+        document.body.classList.add(
+            "layout-boxed"
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   THEME
+========================================================= */
+
+function toggleTheme(){
+
+    darkMode =
+        !document.body.classList.contains(
+            "dark"
+        );
+
+    document.body.classList.toggle(
+        "dark",
+        darkMode
+    );
+
+    localStorage.setItem(
+        "netryx_dark",
+        darkMode ? "1" : "0"
+    );
+
+    const button =
+        document.getElementById(
+            "themeButton"
+        );
+
+    button.textContent =
+        darkMode
+            ? "☀️"
+            : "🌙";
+
+    closeProfile();
+
+}
+
+
+/* =========================================================
+   PROFILE MENU
+========================================================= */
+
+function toggleProfile(){
+
+    document
+        .getElementById(
+            "profileMenu"
+        )
+        .classList.toggle("open");
+
+}
+
+
+function closeProfile(){
+
+    document
+        .getElementById(
+            "profileMenu"
+        )
+        .classList.remove("open");
+
+}
+
+
+/* =========================================================
+   MOBILE SIDEBAR
+========================================================= */
+
+function toggleMobileSidebar(){
+
+    document
+        .getElementById(
+            "sidebar"
+        )
+        .classList.toggle(
+            "mobile-open"
+        );
+
+}
+
+
+function closeMobileSidebar(){
+
+    document
+        .getElementById(
+            "sidebar"
+        )
+        .classList.remove(
+            "mobile-open"
+        );
+
+}
+
+
+/* =========================================================
+   MODAL
+========================================================= */
+
+function openModal(
+    title,
+    body,
+    footer
+){
+
+    document.getElementById(
+        "modalTitle"
+    ).textContent = title;
+
+    document.getElementById(
+        "modalBody"
+    ).innerHTML = body;
+
+    document.getElementById(
+        "modalFooter"
+    ).innerHTML = footer;
+
+    document.getElementById(
+        "modal"
+    ).classList.add("open");
+
+}
+
+
+function closeModal(){
+
+    document.getElementById(
+        "modal"
+    ).classList.remove("open");
+
+}
+
+
+/* =========================================================
+   ACCESS DENIED
+========================================================= */
+
+function renderAccessDenied(){
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="module-page card">
+
+            <div class="module-page-icon">
+                🔒
+            </div>
+
+            <h2>
+                Access Restricted
+            </h2>
+
+            <p>
+                You do not have permission to access this section.
+            </p>
+
+        </div>
+
+    `;
+
+}
+
+
+function renderNoAccess(){
+
+    document.getElementById(
+        "content"
+    ).innerHTML = `
+
+        <div class="module-page card">
+
+            <div class="module-page-icon">
+                ⚠
+            </div>
+
+            <h2>
+                No Interface Assigned
+            </h2>
+
+            <p>
+                Your account does not currently have an application
+                interface assigned to it.
+            </p>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   LOGOUT
+========================================================= */
+
+function logout(){
+
+    window.location.href =
+        "/api/method/logout";
+
+}
+
+
+/* =========================================================
+   HELPERS
+========================================================= */
+
+function statCard(
+    label,
+    value,
+    icon,
+    change
+){
+
+    return `
+
+        <div class="card stat-card">
+
+            <div class="stat-top">
+
+                <div class="stat-label">
+                    ${escapeHTML(label)}
+                </div>
+
+                <div class="stat-icon">
+                    ${icon}
+                </div>
+
+            </div>
+
+            <div class="stat-number">
+                ${escapeHTML(
+                    String(value)
+                )}
+            </div>
+
+            <div class="stat-change">
+                ${escapeHTML(change)}
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+function planBar(
+    name,
+    value,
+    total
+){
+
+    const percentage =
+        (value / total) * 100;
+
+    return `
+
+        <div style="margin-bottom:18px">
+
+            <div
+                class="storage-row">
+
+                <span>
+                    ${escapeHTML(name)}
+                </span>
+
+                <span>
+                    ${value}
+                </span>
+
+            </div>
+
+            <div class="progress">
+
+                <div
+                    class="progress-bar"
+                    style="width:${percentage}%">
+                </div>
+
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+function statusRow(
+    name,
+    status
+){
+
+    return `
+
+        <div
+            style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            padding:10px 0;
+            border-bottom:1px solid var(--border)">
+
+            <span
+                style="
+                font-size:10px;
+                color:var(--muted)">
+
+                ${escapeHTML(name)}
+
+            </span>
+
+            <span class="badge green">
+
+                ${escapeHTML(status)}
+
+            </span>
+
+        </div>
+
+    `;
+
+}
+
+
+function planCard(
+    name,
+    storage,
+    users,
+    interfaces
+){
+
+    return `
+
+        <div class="module-card card">
+
+            <div class="module-icon">
+                💳
+            </div>
+
+            <div class="module-name">
+                ${escapeHTML(name)}
+            </div>
+
+            <div class="module-description">
+
+                Storage:
+                ${escapeHTML(storage)}
+
+                <br>
+
+                Users:
+                ${escapeHTML(users)}
+
+                <br>
+
+                Interfaces:
+                ${escapeHTML(interfaces)}
+
+            </div>
+
+            <div style="margin-top:15px">
+
+                <button
+                    class="btn btn-secondary"
+                    onclick="showToast(
+                        '${escapeJS(name)} plan selected'
+                    )">
+
+                    Manage Plan
+
+                </button>
+
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+function moduleIcon(module){
+
+    const icons = {
+
+        "Dashboard":"🏠",
+        "Products":"📦",
+        "Customers":"👥",
+        "Orders":"🛒",
+        "Payments":"💳",
+        "Returns":"↩",
+        "Inventory":"▦",
+        "Sales":"📈",
+        "Accounts":"💰",
+        "Invoices":"🧾",
+        "Expenses":"💸",
+        "Reports":"📊",
+        "Bank Accounts":"🏦",
+        "Transactions":"⇄",
+        "Reconciliation":"✓",
+        "Leads":"🎯",
+        "Opportunities":"⭐",
+        "Suppliers":"🚚",
+        "Purchase Requests":"📝",
+        "Purchase Orders":"📋",
+        "Goods Receipt":"📥",
+        "Warehouses":"🏬",
+        "Stock":"📦",
+        "Receiving & Dispatch":"⇄",
+        "Properties":"🏠",
+        "Units":"▦",
+        "Tenants":"👥",
+        "Leases":"📄",
+        "Maintenance":"🔧",
+        "Patients":"🧑‍⚕️",
+        "Doctors":"👨‍⚕️",
+        "Appointments":"📅",
+        "Admissions":"🏥",
+        "Billing":"💳",
+        "Students":"🎓",
+        "Teachers":"👩‍🏫",
+        "Classes":"📚",
+        "Attendance":"✓",
+        "Fees":"💰",
+        "Exams":"📝",
+        "Menu":"🍽",
+        "Tables":"▦",
+        "Kitchen":"👨‍🍳",
+        "Restaurants":"🍴",
+        "Delivery":"🛵",
+        "Delivery Partners":"🚴",
+        "Packages":"🧳",
+        "Hotels":"🏨",
+        "Transport":"🚌",
+        "Bookings":"📅",
+        "Services":"⚙",
+        "Availability":"◷",
+        "Reservations":"📅",
+        "Companies & Branches":"🏢",
+        "Employees":"👥",
+        "Projects":"📁",
+        "Assets":"💼",
+        "Leave":"🌴",
+        "Payroll":"💰",
+        "Shipments":"📦",
+        "Vehicles":"🚛",
+        "Drivers":"👤",
+        "Routes":"🗺",
+        "Tracking":"📍",
+        "Bill of Materials":"📋",
+        "Production":"⚙",
+        "Quality Control":"✓",
+        "Sites":"🏗",
+        "Contractors":"👷",
+        "Materials":"🧱",
+        "Rooms":"🛏",
+        "Guests":"👥",
+        "Housekeeping":"🧹"
+    };
+
+    return icons[module] || "◈";
+
+}
+
+
+function sectorIcon(sector){
+
+    const icons = {
+
+        "E-Commerce":"🛒",
+        "Retail":"🏪",
+        "Finance & Accounting":"💰",
+        "Banking & Payments":"🏦",
+        "Sales & CRM":"📈",
+        "Purchasing & Procurement":"📋",
+        "Inventory & Warehouse":"📦",
+        "Real Estate":"🏠",
+        "Hospital / Healthcare":"🏥",
+        "School / Education":"🎓",
+        "Restaurant / Food Service":"🍽",
+        "Food Delivery":"🛵",
+        "Travel & Tourism":"✈",
+        "Booking & Reservations":"📅",
+        "Enterprise / Corporate":"🏢",
+        "HR & Payroll":"👥",
+        "Logistics & Transportation":"🚚",
+        "Manufacturing":"⚙",
+        "Construction":"🏗",
+        "Hospitality / Hotels":"🏨"
+
+    };
+
+    return icons[sector] || "◈";
+
+}
+
+
+function countAvailableModules(){
+
+    let count = 0;
+
+    getAvailableSectors()
+        .forEach(
+            sector => {
+
+                count +=
+                    getModulesForSector(
+                        sector
+                    ).length;
+
+            }
+        );
+
+    return count;
+
+}
+
+
+/* =========================================================
+   TABLE SEARCH
+========================================================= */
+
+function filterTable(
+    input,
+    tableId
+){
+
+    const filter =
+        input.value.toLowerCase();
+
+    const table =
+        document.getElementById(
+            tableId
+        );
+
+    if(!table){
+        return;
+    }
+
+    const rows =
+        table.querySelectorAll(
+            "tbody tr"
+        );
+
+    rows.forEach(
+        row => {
+
+            row.style.display =
+                row.textContent
+                    .toLowerCase()
+                    .includes(filter)
+                    ? ""
+                    : "none";
+
+        }
+    );
+
+}
+
+
+/* =========================================================
+   TOAST
+========================================================= */
+
+let toastTimer = null;
+
+function showToast(message){
+
+    const toast =
+        document.getElementById(
+            "toast"
+        );
+
+    toast.textContent =
+        message;
+
+    toast.classList.add("show");
+
+    clearTimeout(
+        toastTimer
+    );
+
+    toastTimer =
+        setTimeout(
+            function(){
+
+                toast.classList.remove(
+                    "show"
+                );
+
+            },
+            2200
+        );
+
+}
+
+
+/* =========================================================
+   ESCAPE HELPERS
+========================================================= */
+
+function escapeHTML(value){
+
+    return String(value)
+        .replace(/&/g,"&amp;")
+        .replace(/</g,"&lt;")
+        .replace(/>/g,"&gt;")
+        .replace(/"/g,"&quot;")
+        .replace(/'/g,"&#039;");
+
+}
+
+
+function escapeAttr(value){
+
+    return escapeHTML(value);
+
+}
+
+
+function escapeJS(value){
+
+    return String(value)
+        .replace(/\\/g,"\\\\")
+        .replace(/'/g,"\\'")
+        .replace(/"/g,"&quot;")
+        .replace(/\n/g,"\\n")
+        .replace(/\r/g,"\\r");
+
+}
+
+
+/* =========================================================
+   CLOSE POPUPS WHEN CLICKING OUTSIDE
+========================================================= */
+
+document.addEventListener(
+    "click",
+    function(event){
+
+        const profile =
+            document.querySelector(
+                ".profile"
+            );
+
+        if(
+            profile &&
+            !profile.contains(
+                event.target
+            )
+        ){
+
+            closeProfile();
+
+        }
+
+    }
+);
+
+</script>
+
+</body>
+</html>
