@@ -1,0 +1,424 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Netryx</title>
+<link rel="icon" href="/assets/netryx/images/netryx-icon-512.png">
+<style>
+:root{--or:#FD7004;--bg:#f6f6f4;--card:#fff;--ink:#16161a;--mute:#6b6b73;--line:#ececea;--deck:#141416}
+html[data-theme=dark]{--bg:#0b0b0c;--card:#161618;--ink:#f1f1f2;--mute:#9a9aa3;--line:#26262a}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.45 Inter,system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+a{color:inherit;text-decoration:none}
+aside{width:240px;flex:none;background:#0f0f10;color:#cfcfd4;padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 10px;font-weight:700;font-size:19px;color:#fff}
+.brand img{width:32px;height:32px}
+.lbl{font-size:12px;color:#7d7d86;margin:14px 8px 6px}
+aside a,aside summary{display:block;padding:8px 10px;border-radius:8px;cursor:pointer;list-style:none;font-size:13.5px}
+aside summary::after{content:"\203A";float:right}
+aside details[open]>summary{color:#fff}
+aside a:hover,aside summary:hover{background:#1c1c1f;color:#fff}
+aside a.on{background:rgba(253,112,4,.16);color:#ff9a4d}
+.t::before,aside summary::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:#ff7a1a;margin-right:10px}
+aside details>div{margin-left:14px;padding-left:8px;border-left:1px solid #26262a}
+aside details>div a{font-size:13px;padding:6px 10px}
+.bd{background:rgba(253,112,4,.2);color:#ff9a4d;border-radius:9px;padding:0 6px;font-size:10px;margin-left:4px}
+.sm{margin-top:14px;background:#1a1a1d;border-radius:10px;padding:12px;font-size:12px}
+.sm b{display:block;font-size:14px;color:#fff;margin:2px 0 6px}
+.bar{height:6px;background:#2c2c30;border-radius:9px;overflow:hidden;margin-bottom:8px}
+.bar i{display:block;height:100%;background:var(--or)}
+.main{flex:1;min-width:0}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.in,.btn{padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;white-space:nowrap}
+.btn{cursor:pointer}
+.pri{background:var(--or);border-color:var(--or);color:#fff;font-weight:600}
+.in{width:100%;background:var(--bg);margin:4px 0 10px}
+#q{flex:1;max-width:260px;width:auto;margin:0}
+.ib{width:36px;height:36px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;position:relative;background:#fdf0e6;color:var(--or);cursor:pointer}
+html[data-theme=dark] .ib{background:#2a1c10}
+.dot{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:#e5484d}
+.av{display:flex;align-items:center;gap:8px;border:0;background:none;padding:0;color:var(--ink);cursor:pointer;font:inherit}
+.av b{width:34px;height:34px;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center}
+.av span{text-align:left;line-height:1.2}
+.qw{position:relative}
+.dd{display:none;position:absolute;top:44px;left:0;min-width:230px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;z-index:9}
+.dd.r{left:auto;right:0}
+.dd.open{display:block}
+.dd a{display:block;padding:8px 10px;border-radius:6px;cursor:pointer}
+.dd a:hover{background:var(--bg)}
+.dd hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.pf{padding:10px;background:var(--deck);color:#fff;border-radius:8px;margin-bottom:6px}
+.sp{flex:1}
+.page{padding:24px;max-width:1240px}
+.crumb{color:var(--mute);font-size:13px}
+h1{font-size:24px;margin:4px 0 2px}
+.tag{margin-left:10px;padding:3px 12px;border-radius:99px;background:rgba(253,112,4,.14);color:var(--or);font-size:12px;font-weight:500}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.ov{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:center}
+.rg{position:relative;width:170px;height:170px}
+.rc{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.rc b{font-size:30px}.rc small,.st small{color:var(--mute)}
+.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.st div{padding:14px 18px;border-left:1px solid var(--line)}
+.st b{display:block;font-size:26px}
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.deck{margin-top:16px;background:var(--deck);color:#f1f1f2;border-radius:16px;padding:22px;border-top:3px solid var(--or)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.k{background:#232326;border-radius:10px;padding:12px}
+.k small{color:#a4a4ad}.k b{display:block;font-size:20px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 6px;border-top:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;border:0}
+.pill{padding:2px 10px;border-radius:99px;font-size:12px}
+.ok{background:#e6f6ec;color:#1a7f45}.pe{background:#fdeadf;color:#c4560a}
+.md{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:30;place-items:center}
+.md.open{display:grid}
+.mb{background:var(--card);padding:22px;border-radius:14px;width:min(600px,92vw);max-height:90vh;overflow:auto}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.cb{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:12px;font-size:13px}
+#t{position:fixed;bottom:20px;right:20px;background:#111;color:#fff;padding:10px 14px;border-radius:10px;display:none;z-index:40}
+@media(max-width:1000px){aside{display:none}.ov{grid-template-columns:1fr}}
+
+/* Netryx Chat UI */
+.chat-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.chat-layout{display:grid;grid-template-columns:minmax(250px,330px) minmax(0,1fr);gap:16px;margin-top:18px;min-height:480px}
+.chat-directory,.chat-conversation{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;min-width:0}
+.chat-directory-head{padding:17px;border-bottom:1px solid var(--line)}
+.chat-directory-head h3{font-size:15px;margin-bottom:10px}
+.chat-search{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;outline:none}
+.chat-search:focus{border-color:var(--or)}
+.chat-employee-list{padding:7px;max-height:540px;overflow-y:auto}
+.chat-person{width:100%;display:flex;align-items:center;gap:11px;padding:11px 9px;border:0;border-radius:9px;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.chat-person:hover,.chat-person.active{background:var(--bg)}
+.chat-avatar{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(253,112,4,.13);color:var(--or);font-weight:700;overflow:hidden}
+.chat-avatar img{width:100%;height:100%;object-fit:cover}
+.chat-person-info{min-width:0;flex:1}
+.chat-person-info strong,.chat-person-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-person-info strong{font-size:13px}
+.chat-person-info small{font-size:11px;color:var(--mute);margin-top:3px}
+.chat-status{padding:18px 12px;text-align:center;color:var(--mute);font-size:13px}
+.chat-conversation{display:flex;flex-direction:column;min-height:480px}
+.chat-conversation-head{display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid var(--line)}
+.chat-conversation-head strong{display:block}
+.chat-conversation-head small{color:var(--mute)}
+.chat-empty{flex:1;display:grid;place-content:center;text-align:center;padding:30px;color:var(--mute)}
+.chat-empty-icon{font-size:32px;margin-bottom:12px;color:var(--or)}
+.chat-empty strong{color:var(--ink);font-size:16px;margin-bottom:5px}
+.chat-selected-info{padding:25px;text-align:center}
+.chat-selected-info .chat-avatar{width:64px;height:64px;margin:0 auto 12px;font-size:20px}
+.chat-selected-info strong{display:block;font-size:17px;color:var(--ink)}
+.chat-selected-info small{display:block;color:var(--mute);margin-top:5px}
+@media(max-width:760px){
+ .chat-layout{grid-template-columns:1fr;min-height:0}
+ .chat-directory{min-height:260px}
+ .chat-employee-list{max-height:300px}
+ .chat-conversation{min-height:330px}
+}
+
+</style>
+</head>
+<body>
+<aside><div class="brand"><img src="/assets/netryx/images/netryx-icon-512.png" alt="">Netryx</div><div id="nav"></div>
+<div class="sm" id="sm">Storage<b>0.6 of 5 GB used</b><div class="bar"><i style="width:12%"></i></div><a href="#" id="up" style="color:#ff9a4d;padding:0">Upgrade plan</a></div></aside>
+<div class="main">
+ <header>
+  <input class="in" id="q" placeholder="Search menu (Ctrl+K)">
+  <select class="btn" id="ds"></select>
+  <select class="btn" id="rl"></select>
+  <span class="sp"></span>
+  <div class="qw"><button class="btn pri" id="qc">+ Quick Create</button><div class="dd r" id="qm"></div></div>
+  <button class="ib" id="th"></button>
+  <button class="ib" id="fs"></button>
+  <div class="qw"><button class="ib" id="ms"></button><div class="dd r" id="msm"></div></div>
+  <div class="qw"><button class="ib" id="bl"></button><div class="dd r" id="nm"></div></div>
+  <div class="qw"><button class="av" id="pb"></button><div class="dd r" id="pm"></div></div>
+ </header>
+ <div class="page" id="pg"></div>
+</div>
+<div class="md" id="md"><div class="mb" id="mb"></div></div>
+<div id="t"></div>
+<script>
+var PL={Starter:[3,2],Medium:[10,5],Premium:[50,10],Enterprise:["",""]};
+var S={"E-Commerce":["Products,Customers,Orders,Payments,Returns,Inventory","Sales & Revenue,Orders,Customers,Low Stock,Returns"],"Retail":["Products,Customers,Sales,Inventory","Sales & Revenue,Orders,Customers,Low Stock,Returns"],"Finance & Accounting":["Accounts,Invoices,Expenses,Payments,Reports","Revenue,Expenses,Profit,Receivables,Payables"],"Banking & Payments":["Bank Accounts,Reconciliation,Payments","Bank Balance,Transactions,Incoming / Outgoing,Pending Reconciliation"],"Sales & CRM":["Leads,Opportunities,Customers,Sales","Leads,Opportunities,Sales,Conversion,Follow-ups"],"Purchasing & Procurement":["Suppliers,Purchase Requests,Purchase Orders,Goods Receipt,Payments","Purchase Value,Pending Orders,Suppliers,Pending Receipts,Payables"],"Inventory & Warehouse":["Products,Warehouses,Stock,Receiving & Dispatch","Total Stock,Stock Value,Low Stock,Warehouse Stock"],"Real Estate":["Properties,Units,Tenants,Leases,Maintenance","Properties,Occupancy,Rent Collection,Pending Rent,Maintenance"],"Hospital / Healthcare":["Patients,Doctors,Appointments,Admissions,Billing","Patients,Appointments,Admissions,Available Beds,Revenue"],"School / Education":["Students,Teachers,Classes,Attendance,Fees,Exams","Students,Attendance,Fees,Exams,Classes"],"Restaurant / Food Service":["Menu,Tables,Orders,Kitchen,Billing","Sales,Orders,Tables,Kitchen Orders,Inventory"],"Food Delivery":["Restaurants,Customers,Orders,Delivery,Delivery Partners","Orders,Revenue,Active Deliveries,Delivery Partners"],"Travel & Tourism":["Packages,Hotels,Transport,Bookings,Customers","Bookings,Revenue,Upcoming Trips,Customers,Cancellations"],"Booking & Reservations":["Services,Availability,Customers,Reservations,Payments","Bookings,Revenue,Upcoming Reservations,Cancellations"],"Enterprise / Corporate":["Companies & Branches,Employees,Projects,Assets,Expenses","Employees,Projects,Expenses,Assets,Approvals"],"HR & Payroll":["Employees,Attendance,Leave,Payroll","Employees,Attendance,Leave,Payroll,Approvals"],"Logistics & Transportation":["Shipments,Vehicles,Drivers,Routes,Tracking","Shipments,Deliveries,Vehicles,Drivers,Tracking"],"Manufacturing":["Products,Bill of Materials,Production,Quality Control,Inventory","Production,Orders,Inventory,Raw Materials,Production Status"],"Construction":["Projects,Sites,Contractors,Materials,Expenses","Projects,Sites,Costs,Materials,Progress"],"Hospitality / Hotels":["Rooms,Guests,Reservations,Housekeeping,Billing","Occupancy,Reservations,Revenue,Available Rooms,Check-ins / Check-outs"]};
+var SEC=Object.keys(S),M=function(s){return S[s][0].split(",")},K=function(s){return S[s][1].split(",")};
+var PN=["Dashboard","Chat","Email","Calendar","To Do","Kanban Board","Task","Event","Files","Workflow & Approvals","Reports"];
+var SA=["Dashboard","Tenants","Plans","Billing"],SM=["Sector packs","Usage and storage","Backups","Support requests","Announcements","Platform team","System health","Settings"];
+var APPS=["Calendar","To Do","Kanban Board","Task","Event","Files","Layout"];
+var T=[{n:"Sunrise Travels",d:"sunrise.netryx.app",p:"Medium",s:"Travel & Tourism",u:[3,10],g:[1.2,5],a:"Neha Rao",e:"neha@sunrise.com",x:"2027-11-30",st:"Active"},{n:"Spice Kitchen",d:"spice.netryx.app",p:"Starter",s:"Restaurant / Food Service",u:[2,3],g:[0.4,2],a:"Vikram Shah",e:"vik@spice.com",x:"2027-06-30",st:"Active"},{n:"Netcradus Retail",d:"netcradus.netryx.app",p:"Medium",s:"Retail",u:[5,10],g:[1.5,5],a:"Anita Jain",e:"anita@netcradus.com",x:"2027-09-15",st:"Active"},{n:"EduNext Academy",d:"edunext.netryx.app",p:"Starter",s:"School / Education",u:[2,3],g:[0.8,2],a:"Rahul Verma",e:"rahul@edunext.com",x:"2027-08-20",st:"Active"},{n:"FinPro Solutions",d:"finpro.netryx.app",p:"Premium",s:"Finance & Accounting",u:[8,50],g:[2.1,10],a:"Sana Khan",e:"sana@finpro.com",x:"2027-12-31",st:"Pending"}];
+var U=[{n:"Neha Rao",e:"neha@sunrise.com",r:"Admin",ph:"98xxxxxx01",ds:"Owner",p:PN.slice()},{n:"Riya Sharma",e:"riya@sunrise.com",r:"Sales Head",ph:"98xxxxxx02",ds:"Sales",p:["Dashboard","Calendar","To Do","Email","Files","Workflow & Approvals","Reports"]},{n:"Arjun Mehta",e:"arjun@sunrise.com",r:"Staff",ph:"98xxxxxx03",ds:"Booking agent",p:["Dashboard","Calendar","To Do","Files"]}];
+T.forEach(function(t,i){t.c=i+1});var seq=T.length,tsort="new",tq="";
+var SO=[["new","Newest first"],["old","Oldest first"],["az","Name A to Z"],["za","Name Z to A"],["exp","Expiry soonest"],["st","Status"]];
+var LIM=10,SUB="Travel & Tourism",login="super",role="super",cur="sa:Dashboard",openS=SUB;
+var $=function(i){return document.getElementById(i)},nav=$("nav"),q=$("q");
+function ic(p){return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'}
+function L(id,n,x,top){return '<a href="#" data-i="'+id+'" data-k="'+n.toLowerCase()+'" class="'+(top?'t':'')+(id===cur?' on':'')+'">'+n+(x?'<small class="bd">'+x+'</small>':'')+'</a>'}
+function G(n,key,it,o){return '<details'+(o?' open':'')+(key?' data-s="'+key+'"':'')+'><summary>'+n+'</summary><div>'+it.join("")+'</div></details>'}
+function ok(n){return role!=="staff"||U[2].p.indexOf(n)>-1}
+function who(){return role==="super"?["Netryx Owner","Super admin"]:role==="admin"?[U[0].n,"Admin"]:[U[2].n,"Staff"]}
+function build(){
+ var h="",w=who();
+
+ // Super Admin navigation: preserve existing structure.
+ if(role==="super"){
+  h+='<div class="lbl">Super admin</div>'+SA.map(function(n){return L("sa:"+n,n,"",1)}).join("")+G("More","",SM.map(function(n){return L("sa:"+n,n)}));
+  h+='<div class="lbl">Main</div>';
+  $("ds").style.display="";
+  if(ok("Dashboard"))h+=L("main:Dashboard","Dashboard","",1);
+  if(role!=="staff")h+=L("main:Users","Users","",1);
+  if(ok("Chat"))h+=L("main:Chat","Chat","Add-on",1);
+  if(ok("Email"))h+=L("main:Email","Email","",1);
+  var ap=APPS.filter(function(n){return n==="Layout"?role!=="staff":ok(n)});if(ap.length)h+=G("Applications","",ap.map(function(n){return L("app:"+n,n)}),1);
+  if(ok("Workflow & Approvals"))h+=L("main:Workflow & Approvals","Workflow & Approvals","",1);
+  if(ok("Reports"))h+=L("main:Reports & exports","Reports & exports","",1);
+  if(role!=="staff")h+=["Roles & permissions","Subscription & usage","Settings"].map(function(n){return L("main:"+n,n,"",1)}).join("");
+  h+=L("main:Help & support","Help & support","",1);
+  h+='<div class="lbl">Sectors</div>'+SEC.map(function(s){return G(s,s,[L("sec:"+s+":Dashboard","Dashboard")].concat(M(s).map(function(m){return L("sec:"+s+":"+m,m)})),s===openS)}).join("");
+  $("sm").style.display="none";
+ } else {
+  // Admin and Member navigation.
+  $("ds").style.display="none";
+  h+='<div class="lbl">'+(role==="admin"?"Admin panel":"Member panel")+'</div>';
+  h+=L("main:Dashboard","Dashboard","",1);
+
+  if(role==="admin")h+=L("main:Users","Users","",1);
+
+  h+=L("main:Attendance","Attendance","",1);
+  h+=L("main:Email","Email","",1);
+  h+=L("app:Kanban Board","Kanban Board","",1);
+
+  var memberApps=["Calendar","To Do","Event","Files","Layout"];
+  h+=G("Applications","",memberApps.map(function(n){return L("app:"+n,n)}),1);
+
+  h+=L("main:Workflow & Approvals","Workflow & Approvals","",1);
+
+  // Tenant sector and subsections, without a generic heading.
+  h+=G(SUB,SUB,[L("sec:"+SUB+":Dashboard","Dashboard")].concat(
+    M(SUB).map(function(m){return L("sec:"+SUB+":"+m,m)})
+  ),true);
+
+  if(role==="admin"){
+   h+=L("main:Roles & permissions","Roles & Permissions","",1);
+   h+=L("main:Subscription & usage","Subscription & Usage","",1);
+  }
+
+  h+=L("main:Settings","Settings","",1);
+  $("sm").style.display=role==="admin"?"block":"none";
+ }
+
+ nav.innerHTML=h;
+ $("pb").innerHTML='<b>'+w[0][0]+'</b><span>'+w[0]+'<br><small>'+w[1]+'</small></span>';
+ $("pm").innerHTML='<div class="pf"><b>'+w[0]+'</b><br><small>'+w[1]+'</small></div>'+["My Profile","Account Settings","Security & Privacy","Help Center"].map(function(i){return '<a data-t="'+i+'">'+i+'</a>'}).join("")+(role==="super"?'<hr><a data-m="super">Demo: super admin account</a><a data-m="client">Demo: client admin account</a>':'')+'<hr><a data-t="Sign Out">Sign Out</a>';
+ $("qm").innerHTML=["New task","New event","New email"].concat(role==="super"?["New tenant"]:[]).concat(role==="admin"?["New user"]:[]).map(function(i){return '<a>'+i+'</a>'}).join("");
+}
+function ro(){var o=login==="super"?[["super","Super admin"],["admin","Admin"],["staff","Member"]]:[["admin","Admin"],["staff","Staff"]];$("rl").innerHTML=o.map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>'}).join("");$("rl").value=role;$("ds").style.display=login==="super"?"":"none"}
+function tt(h,rows){return '<table><tr><th>'+h.join('</th><th>')+'</th></tr>'+rows+'</table>'}
+function tbl(h,rows){return '<div class="card">'+tt(h,rows)+'</div>'}
+function tr(c,x){return '<tr'+(x||"")+'><td>'+c.join('</td><td>')+'</td></tr>'}
+function pl(s){return '<span class="pill '+(s==="Active"?"ok":"pe")+'">'+s+'</span>'}
+function kp(a){return '<section class="deck"><div class="kpis">'+a.map(function(k){return '<div class="k"><small>'+k[0]+'</small><b>'+k[1]+'</b></div>'}).join("")+'</div></section>'}
+function SD(s){return '<div class="crumb">'+s+'</div><h1>Dashboard<span class="tag">Sample data</span></h1><div class="crumb">Connects when this sector is built.</div>'+kp(K(s).map(function(k){return [k,0]}))}
+function MOD(s,m){return '<div class="crumb">'+s+'</div><h1>'+m+'</h1><div class="crumb">The sub-sections of this module appear here and connect when the sector is built.</div>'}
+function GEN(n){return '<div class="crumb">Netryx</div><h1>'+n+'</h1><div class="crumb">'+(n==="Chat"?"Chat is an add-on for Medium plans and above.":"This screen connects later.")+'</div>'}
+
+var chatSelectedEmployee=null;
+
+function chatEsc(value){
+ return String(value||"").replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+ });
+}
+
+function CHAT(){
+ return '<div class="chat-top"><div><div class="crumb">Netryx workspace</div><h1>Chat</h1><div class="crumb">Connect with employees in your company.</div></div><span class="tag">Company directory</span></div>'+
+ '<div class="chat-layout">'+
+ '<section class="chat-directory">'+
+ '<div class="chat-directory-head"><h3>Employees</h3><input id="chat-search" class="chat-search" type="search" placeholder="Search by name or email..." autocomplete="off"></div>'+
+ '<div id="chat-employee-list" class="chat-employee-list"><div class="chat-status">Loading employees...</div></div>'+
+ '</section>'+
+ '<section class="chat-conversation" id="chat-conversation"><div class="chat-empty"><div class="chat-empty-icon">✉</div><strong>Your conversations</strong><span>Select an employee to view their chat.</span></div></section>'+
+ '</div>';
+}
+
+function renderChatEmployees(employees){
+ var list=$("chat-employee-list");
+ if(!list)return;
+
+ if(!employees.length){
+  list.innerHTML='<div class="chat-status">No other employees yet.<br>Employees added by your company admin will appear here.</div>';
+  return;
+ }
+
+ list.innerHTML=employees.map(function(employee){
+  var name=employee.full_name||employee.email;
+  var initials=name.split(/\s+/).slice(0,2).map(function(x){return x.charAt(0)}).join("").toUpperCase();
+  var avatar=employee.user_image
+   ? '<img src="'+chatEsc(employee.user_image)+'" alt="">'
+   : chatEsc(initials);
+
+  return '<button type="button" class="chat-person'+
+   (chatSelectedEmployee&&chatSelectedEmployee.email===employee.email?' active':'')+
+   '" data-chat-email="'+chatEsc(employee.email)+'" data-chat-name="'+chatEsc(name)+'" data-chat-image="'+chatEsc(employee.user_image||"")+'">'+
+   '<span class="chat-avatar">'+avatar+'</span>'+
+   '<span class="chat-person-info"><strong>'+chatEsc(name)+'</strong><small>'+chatEsc(employee.email)+'</small></span>'+
+   '</button>';
+ }).join("");
+
+ [].forEach.call(list.querySelectorAll(".chat-person"),function(button){
+  button.onclick=function(){
+   chatSelectedEmployee={
+    email:button.getAttribute("data-chat-email"),
+    name:button.getAttribute("data-chat-name"),
+    image:button.getAttribute("data-chat-image")
+   };
+   renderChatEmployees(employees);
+   renderChatSelection();
+  };
+ });
+}
+
+function renderChatSelection(){
+ var panel=$("chat-conversation");
+ if(!panel||!chatSelectedEmployee)return;
+
+ var employee=chatSelectedEmployee;
+ var initials=employee.name.split(/\s+/).slice(0,2).map(function(x){return x.charAt(0)}).join("").toUpperCase();
+ var avatar=employee.image
+  ? '<img src="'+chatEsc(employee.image)+'" alt="">'
+  : chatEsc(initials);
+
+ panel.innerHTML=
+  '<div class="chat-conversation-head"><span class="chat-avatar">'+avatar+'</span>'+
+  '<div><strong>'+chatEsc(employee.name)+'</strong><small>'+chatEsc(employee.email)+'</small></div></div>'+
+  '<div class="chat-empty"><div class="chat-selected-info"><div class="chat-avatar">'+avatar+'</div>'+
+  '<strong>'+chatEsc(employee.name)+'</strong><small>'+chatEsc(employee.email)+'</small></div>'+
+  '<span>Employee selected. Messaging will be connected in the next development step.</span></div>';
+}
+
+function loadChatEmployees(search){
+ var list=$("chat-employee-list");
+ if(!list)return;
+
+ list.innerHTML='<div class="chat-status">Loading employees...</div>';
+
+ var url="/api/method/netryx.chat_api.search_employees?limit=50&search="+encodeURIComponent(search||"");
+
+ fetch(url,{method:"GET",credentials:"same-origin",cache:"no-store"})
+ .then(function(response){
+  if(!response.ok)throw new Error("Employee directory request failed ("+response.status+")");
+  return response.json();
+ })
+ .then(function(data){
+  if(cur!=="main:Chat")return;
+  renderChatEmployees(data.message||[]);
+ })
+ .catch(function(error){
+  if(cur!=="main:Chat")return;
+  var target=$("chat-employee-list");
+  if(target)target.innerHTML='<div class="chat-status">Unable to load employees.<br>Please refresh the page and try again.</div>';
+  console.error("Netryx Chat:",error);
+ });
+}
+
+function initChat(){
+ chatSelectedEmployee=null;
+
+ var search=$("chat-search");
+ if(!search)return;
+
+ var timer=null;
+ search.oninput=function(){
+  clearTimeout(timer);
+  timer=setTimeout(function(){
+   loadChatEmployees(search.value.trim());
+  },250);
+ };
+
+ loadChatEmployees("");
+}
+
+function pct(a,b){return b?Math.round(a/b*100):0}
+function ord(k){var c=function(x,y){return T[y].c-T[x].c},f={new:c,old:function(x,y){return T[x].c-T[y].c},az:function(x,y){return T[x].n.localeCompare(T[y].n)},za:function(x,y){return T[y].n.localeCompare(T[x].n)},exp:function(x,y){return (T[x].x||"9999").localeCompare(T[y].x||"9999")},st:function(x,y){return T[x].st.localeCompare(T[y].st)}};return T.map(function(t,i){return i}).sort(f[k])}
+function flt(){var v=tq.toLowerCase();[].forEach.call($("pg").querySelectorAll("tr[data-i]"),function(r){r.style.display=r.textContent.toLowerCase().indexOf(v)>-1?"":"none"})}
+function SAD(){var u=0;T.forEach(function(t){u+=t.u[0]});
+ var st=[["Total Tenants",T.length],["Active Tenants",T.filter(function(t){return t.st==="Active"}).length],["Total Users",u],["Plans",Object.keys(PL).length]];
+ return '<div class="crumb">Super admin</div><h1>Netryx Platform Overview<span class="tag">Tenant Management</span></h1><div class="crumb">Overview of tenants, users, plans and billing.</div><div class="card ov"><div class="rg"><svg width="170" height="170" viewBox="0 0 160 160"><circle cx="80" cy="80" r="64" fill="none" style="stroke:var(--line)" stroke-width="12"/><circle cx="80" cy="80" r="64" fill="none" stroke="#FD7004" stroke-width="12" stroke-linecap="round" stroke-dasharray="378 402" transform="rotate(-90 80 80)"/></svg><div class="rc"><b>94%</b><small>Platform Health</small></div></div><div class="st">'+st.map(function(x){return '<div><small>'+x[0]+'</small><b>'+x[1]+'</b></div>'}).join("")+'</div></div><div class="card"><div class="hd"><h3>Tenant Activity</h3><button class="btn" id="va">View All</button></div>'+tt(["Tenant","Plan","Sector","Users","Storage","Status","Expiry Date"],T.map(function(t){return tr([t.n,t.p,t.s,t.u[0]+" / "+t.u[1],t.g[0]+" GB / "+t.g[1]+" GB",pl(t.st),t.x||"-"])}).join(""))+'</div>'}
+function TEN(){return '<div class="crumb">Super admin</div><h1>Tenants</h1><p style="margin:10px 0;display:flex;gap:10px"><input class="in" id="ts" placeholder="Search tenants" value="'+tq.replace(/"/g,"&quot;")+'" style="max-width:320px;margin:0"><select class="btn" id="so">'+SO.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===tsort?' selected':'')+'>'+o[1]+'</option>'}).join("")+'</select><button class="btn pri" id="ad">+ Add tenant</button></p><div class="crumb">Click a row to see the tenant details.</div>'+tbl(["Business","Plan","Sector","Users","Storage","Status"],ord(tsort).map(function(i){var t=T[i];return tr([t.n,t.p,t.s,t.u[0]+" of "+t.u[1],t.g[0]+" of "+t.g[1]+" GB",pl(t.st)],' data-i="'+i+'" style="cursor:pointer"')}).join(""))}
+function PLN(){var rows=Object.keys(PL).map(function(p){var a=T.filter(function(t){return t.p===p}),u=0,g=0;a.forEach(function(t){u+=t.u[0];g+=t.g[0]});return tr([p,a.length,PL[p][0]||"Custom",PL[p][1]?PL[p][1]+" GB":"Custom",u,g.toFixed(1)+" GB"])}).join("");return '<div class="crumb">Super admin</div><h1>Plans</h1>'+tbl(["Plan","Tenants","User limit","Storage limit","Users used","Storage used"],rows)+tbl(["Add-on","Unit","Available for"],[["Extra storage","per 10 GB","All plans"],["Extra users","per user","All plans"],["Chat","per tenant","Medium and above"],["Extra sector","per sector","All plans"]].map(function(r){return tr(r)}).join(""))}
+function PCK(){return '<div class="crumb">Super admin</div><h1>Sector packs</h1>'+tbl(["Sector","Modules","Tenants using it"],SEC.map(function(s){return tr([s,M(s).length+1,T.filter(function(t){return t.s===s}).length])}).join(""))}
+function USE(){return '<div class="crumb">Super admin</div><h1>Usage and storage</h1>'+tbl(["Business","Users","Storage","Check"],T.map(function(t){var a=pct(t.u[0],t.u[1]),b=pct(t.g[0],t.g[1]);return tr([t.n,t.u[0]+" of "+t.u[1]+" ("+a+"%)",t.g[0]+" of "+t.g[1]+" GB ("+b+"%)",Math.max(a,b)>=80?"Near limit":"OK"])}).join(""))}
+function SUBS(){return '<div class="crumb">Main</div><h1>Subscription & usage</h1>'+tbl(["Item","Used","Limit"],[["Plan","Medium",""],["Users",U.length,LIM],["Storage","0.6 GB","5 GB"]].map(function(r){return tr(r)}).join(""))+'<p style="margin-top:12px"><button class="btn pri" id="upg">Upgrade plan</button></p>'}
+function USR(){return '<div class="crumb">Main</div><h1>Users</h1><p style="margin:10px 0"><button class="btn pri" id="au">+ Add user</button> <span class="crumb">'+U.length+' of '+LIM+' users used (admin included)</span></p>'+tbl(["Name","Role","Email","Designation","Panels"],U.map(function(u){return tr([u.n,u.r,u.e,u.ds,u.p.join(", ")])}).join(""))}
+function WF(){return '<div class="crumb">Main</div><h1>Workflow & Approvals</h1>'+tbl(["ID","Module","Name","Status"],[["WFL0004","Finance","Expense Approval"],["WFL0003","Purchase","Purchase Order Approval"],["WFL0002","HR","Leave Request Approval"],["WFL0001","Sales","Discount Approval"]].map(function(r){return tr(r.concat([pl("Active")]))}).join(""))}
+function show(){
+ var p=cur.split(":"),h;
+ if(cur==="sa:Dashboard")h=SAD();else if(cur==="sa:Tenants")h=TEN();else if(cur==="sa:Plans")h=PLN();else if(cur==="sa:Sector packs")h=PCK();else if(cur==="sa:Usage and storage")h=USE();
+ else if(cur==="main:Dashboard")h=SD(SUB);else if(p[0]==="sec")h=p[2]==="Dashboard"?SD(p[1]):MOD(p[1],p[2]);
+ else if(cur==="main:Users")h=USR();else if(cur==="main:Workflow & Approvals")h=WF();else if(cur==="main:Subscription & usage")h=SUBS();else if(cur==="main:Chat")h=CHAT();else h=GEN(p[p.length-1]);
+ $("pg").innerHTML=h;
+ if(cur==="main:Chat")initChat();
+ [].forEach.call(nav.querySelectorAll("a[data-i]"),function(a){a.classList.toggle("on",a.dataset.i===cur)});
+ if(cur==="sa:Tenants"){$("ts").oninput=function(){tq=this.value;flt()};$("so").onchange=function(){tsort=this.value;show()};flt()}
+}
+function go(i){cur=i;show()}
+function toast(s){var t=$("t");t.textContent=s;t.style.display="block";setTimeout(function(){t.style.display="none"},2600)}
+function modal(h){$("mb").innerHTML=h;$("md").classList.add("open")}
+function closeM(){$("md").classList.remove("open")}
+function chk(a){return '<div class="cb">'+a.map(function(s){return '<label><input type="checkbox" value="'+s+'"> '+s+'</label>'}).join("")+'</div>'}
+function vals(){return [].slice.call($("mb").querySelectorAll("input:checked")).map(function(c){return c.value})}
+function f(i,l,x){return '<label>'+l+'<input class="in" id="'+i+'" '+(x||"")+'></label>'}
+function addT(){
+ modal('<h1>Add tenant</h1><div class="crumb">Creates a draft. The site itself is created once provisioning is built.</div><br>'+f("f1","Business name")+'<div class="g2">'+f("f2","Web address",'placeholder="client.netryx.app"')+'<label>Plan<select class="in" id="f3">'+Object.keys(PL).map(function(p){return '<option>'+p+'</option>'}).join("")+'</select></label>'+f("f4","Users (admin included)",'type="number" min="1"')+f("f5","Storage in GB (files and database)",'type="number" min="1"')+f("f6","Admin name")+f("f7","Admin email",'type="email"')+'</div>'+f("f8","Expiry date",'type="date"')+'<div class="crumb" style="margin-bottom:6px">Sectors</div>'+chk(SEC)+'<button class="btn pri" id="sv">Save tenant</button> <button class="btn" id="cn">Cancel</button>');
+ $("f3").onchange=function(){$("f4").value=PL[this.value][0];$("f5").value=PL[this.value][1]};$("f3").onchange();
+}
+function addU(){
+ modal('<h1>Add user</h1><div class="crumb">'+U.length+' of '+LIM+' users used</div><br><div class="g2">'+f("u1","Full name")+f("u2","Email",'type="email"')+f("u3","Phone")+f("u4","Designation")+'</div><label>Role<select class="in" id="u5"><option>Manager</option><option>Sales Head</option><option>Staff</option></select></label><div class="crumb" style="margin-bottom:6px">Panels this person can open</div>'+chk(PN)+'<button class="btn pri" id="su">Save user</button> <button class="btn" id="cn">Cancel</button>');
+}
+function detail(i){var t=T[i];modal('<h1>'+t.n+'</h1><div class="crumb">'+t.d+'</div><table>'+[["Plan",t.p],["Sectors",t.s],["Users",t.u[0]+" of "+t.u[1]],["Storage",t.g[0]+" of "+t.g[1]+" GB"],["Admin",t.a+" ("+t.e+")"],["Expiry",t.x||"Not set"],["Status",t.st]].map(function(r){return tr(r)}).join("")+'</table><br><button class="btn pri" data-x="Open site">Open site</button> <button class="btn" data-x="Add storage">Add storage</button> <button class="btn" data-x="Suspend">Suspend</button> <button class="btn" id="cn">Close</button>')}
+$("mb").onclick=function(e){var i=e.target.id,x=e.target.dataset.x;
+ if(i==="cn")closeM();
+ else if(x)toast(x+" connects when provisioning is built");
+ else if(i==="sv"){var n=$("f1").value.trim(),m=$("f7").value.trim(),s=vals();
+  if(!n||!m||!s.length){toast("Enter business name, admin email and at least one sector");return}
+  T.push({c:++seq,n:n,d:$("f2").value||"not set",p:$("f3").value,s:s.join(", "),u:[0,$("f4").value||"custom"],g:[0,$("f5").value||"custom"],a:$("f6").value||"Not set",e:m,x:$("f8").value,st:"Pending"});
+  closeM();toast("Tenant saved as a draft");tsort="new";tq="";cur="sa:Tenants";show()}
+ else if(i==="su"){var n=$("u1").value.trim(),m=$("u2").value.trim();
+  if(!n||!m){toast("Enter name and email");return}
+  if(U.length>=LIM){toast("User limit reached. Upgrade the plan or add users.");return}
+  U.push({n:n,e:m,r:$("u5").value,ph:$("u3").value,ds:$("u4").value,p:vals()});closeM();toast("User added");show()}};
+function home(){cur=role==="super"?"sa:Dashboard":"main:Dashboard"}
+function redo(){build();show()}
+nav.onclick=function(e){var a=e.target.closest("a");if(!a)return;e.preventDefault();if(a.dataset.i)go(a.dataset.i);else if(a.dataset.t)toast(a.dataset.t+" connects later")};
+nav.addEventListener("toggle",function(e){var d=e.target;if(q.value||!d.dataset||!d.dataset.s||!d.open)return;openS=d.dataset.s;[].forEach.call(nav.querySelectorAll("details[data-s]"),function(x){if(x!==d)x.open=false})},true);
+$("pg").onclick=function(e){var r=e.target.closest("tr[data-i]"),id=e.target.id;
+ if(r)detail(r.dataset.i);else if(id==="ad")addT();else if(id==="au")addU();else if(id==="va")go("sa:Tenants");else if(id==="upg")toast("Upgrade opens once billing is connected")};
+$("rl").onchange=function(){role=this.value;home();redo()};
+$("ds").onchange=function(){SUB=this.value;openS=SUB;cur="main:Dashboard";redo()};
+q.oninput=function(){var v=q.value.trim().toLowerCase();
+ if(!v){redo();return}
+ nav.querySelectorAll("details").forEach(function(d){var n=0;d.querySelectorAll("a").forEach(function(a){var m=a.dataset.k.indexOf(v)>-1;a.style.display=m?"":"none";if(m)n++});d.style.display=n?"":"none";d.open=n>0});
+ nav.querySelectorAll(":scope>a").forEach(function(a){a.style.display=a.dataset.k.indexOf(v)>-1?"":"none"})};
+document.onkeydown=function(e){if((e.ctrlKey||e.metaKey)&&e.key==="k"){e.preventDefault();q.focus()}};
+function closeD(){["qm","msm","nm","pm"].forEach(function(i){$(i).classList.remove("open")})}
+function dd(i,e){e.stopPropagation();var o=$(i).classList.contains("open");closeD();if(!o)$(i).classList.add("open")}
+$("qc").onclick=function(e){dd("qm",e)};$("ms").onclick=function(e){dd("msm",e)};$("bl").onclick=function(e){dd("nm",e)};$("pb").onclick=function(e){dd("pm",e)};
+document.onclick=closeD;
+$("msm").innerHTML='<a>Riya: Quotation approved</a><a>Arjun: Please check the booking</a>';
+$("nm").innerHTML='<a>New tenant request: FinPro Solutions</a><a>Storage at 80%: Sunrise Travels</a><a>Approval pending: Expense Approval</a>';
+$("qm").onclick=function(e){var t=e.target.textContent;if(e.target.tagName!=="A")return;if(t==="New tenant")addT();else if(t==="New user")addU();else toast(t+" opens once this screen is connected")};
+$("pm").onclick=function(e){var a=e.target.closest("a");if(!a)return;if(a.dataset.m){login=a.dataset.m;role=login==="super"?"super":"admin";ro();home();redo();toast("Switched demo account")}else toast(a.dataset.t+" connects later")};
+$("th").onclick=function(){var h=document.documentElement;h.dataset.theme=h.dataset.theme==="dark"?"light":"dark"};
+$("fs").onclick=function(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()};
+$("up").onclick=function(e){e.preventDefault();toast("Upgrade opens once billing is connected")};
+$("th").innerHTML=ic('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>');
+$("fs").innerHTML=ic('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>');
+$("ms").innerHTML=ic('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/>')+'<i class="dot"></i>';
+$("bl").innerHTML=ic('<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/>')+'<i class="dot"></i>';
+$("ds").innerHTML=SEC.map(function(s){return '<option value="'+s+'">'+s+'</option>'}).join("");$("ds").value=SUB;
+ro();build();show();
+</script>
+</body>
+</html>
