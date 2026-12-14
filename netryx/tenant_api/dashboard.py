@@ -1,0 +1,227 @@
+"""Tenant Dashboard Overview APIs."""
+
+from collections import Counter
+
+import frappe
+
+from netryx.tenant_api.auth import get_branding_snapshot
+from netryx.tenant_api.guards import (
+	MODULE_ACCESS_DOCTYPE,
+	get_entitlement_snapshot,
+	get_storage_usage_gb,
+	list_tenant_user_names,
+	require_tenant_admin,
+)
+
+
+def _safe_recent_activity(tenant_users: list[str]) -> list[dict]:
+	"""Gather recent tenant activity from Activity Log (if available) and User/Workflow updates."""
+	items: list[dict] = []
+
+	# Frappe 17 may store Activity Log outside MariaDB; guard cleanly.
+	try:
+		if frappe.db.exists("DocType", "Activity Log") and tenant_users:
+			logs = frappe.get_all(
+				"Activity Log",
+				filters={"user": ["in", tenant_users]},
+				fields=["name", "subject", "operation", "user", "creation", "status"],
+				order_by="creation desc",
+				limit_page_length=8,
+			)
+			for row in logs:
+				items.append({
+					"id": row.name,
+					"title": row.subject or row.operation or "Account activity",
+					"actor": row.user,
+					"timestamp": str(row.creation),
+					"category": row.operation or "Activity",
+				})
+	except Exception:
+		pass
+
+	if not items and tenant_users:
+		recent_users = frappe.get_all(
+			"User",
+			filters={"name": ["in", tenant_users]},
+			fields=["name", "full_name", "email", "enabled", "modified"],
+			order_by="modified desc",
+			limit_page_length=5,
+		)
+		for row in recent_users:
+			items.append({
+				"id": f"user-{row.name}",
+				"title": f"{row.full_name or row.email} ({'Active' if row.enabled else 'Inactive'})",
+				"actor": row.email or row.name,
+				"timestamp": str(row.modified),
+				"category": "User Directory",
+			})
+
+	return items[:8]
+
+
+def _safe_notifications(user: str, user_used: int, user_limit: int, storage_gb: float, storage_limit: float, entitlement: dict, pending_approvals: int) -> list[dict]:
+	"""Return user notifications combined with actionable tenant health alerts."""
+	notifications: list[dict] = []
+
+	if frappe.db.table_exists("Notification Log"):
+		rows = frappe.get_all(
+			"Notification Log",
+			filters={"for_user": user},
+			fields=["name", "title", "type", "read", "creation", "document_type", "document_name"],
+			order_by="creation desc",
+			limit_page_length=6,
+		)
+		for row in rows:
+			notifications.append({
+				"id": row.name,
+				"title": row.title or "Notification",
+				"type": row.type or "Info",
+				"read": bool(row.read),
+				"timestamp": str(row.creation),
+			})
+
+	if user_limit > 0 and (user_used / user_limit) >= 0.8:
+		notifications.append({
+			"id": "alert-user-limit",
+			"title": f"User quota at {round((user_used / user_limit) * 100)}% ({user_used} of {user_limit} active users)",
+			"type": "Warning",
+			"read": False,
+			"timestamp": frappe.utils.now(),
+		})
+
+	if storage_limit > 0 and (storage_gb / storage_limit) >= 0.8:
+		notifications.append({
+			"id": "alert-storage-limit",
+			"title": f"Storage usage at {round((storage_gb / storage_limit) * 100)}% ({storage_gb:.2f} of {storage_limit} GB)",
+			"type": "Warning",
+			"read": False,
+			"timestamp": frappe.utils.now(),
+		})
+
+	if pending_approvals > 0:
+		notifications.append({
+			"id": "alert-approvals",
+			"title": f"{pending_approvals} workflow approval(s) awaiting action",
+			"type": "Action",
+			"read": False,
+			"timestamp": frappe.utils.now(),
+		})
+
+	if entitlement["status"] in ("Suspended", "Expired"):
+		notifications.append({
+			"id": "alert-sub-status",
+			"title": f"Subscription status is {entitlement['status']}. Contact Netryx support to restore full service.",
+			"type": "Alert",
+			"read": False,
+			"timestamp": frappe.utils.now(),
+		})
+
+	return notifications
+
+
+@frappe.whitelist(methods=["GET"])
+def get_dashboard_overview() -> dict:
+	"""Return live Tenant Dashboard KPIs, subscription usage, activity, and notifications."""
+	ctx = require_tenant_admin()
+
+	all_tenant_users = list_tenant_user_names(enabled_only=False)
+	active_tenant_users = list_tenant_user_names(enabled_only=True)
+	total_users = len(all_tenant_users)
+	active_users = len(active_tenant_users)
+	inactive_users = max(0, total_users - active_users)
+
+	entitlement = get_entitlement_snapshot()
+	storage_used_gb = get_storage_usage_gb()
+	user_limit = entitlement["user_limit"]
+	storage_limit_gb = entitlement["storage_limit_gb"]
+
+	pending_approvals = (
+		frappe.db.count("Workflow Action", {"status": "Open"})
+		if frappe.db.table_exists("Workflow Action")
+		else 0
+	)
+	active_workflows = (
+		frappe.db.count("Workflow", {"is_active": 1})
+		if frappe.db.table_exists("Workflow")
+		else 0
+	)
+	# Netryx workflow engine (Workflow Management Center) approvals and definitions.
+	if frappe.db.table_exists("Netryx Approval Request"):
+		pending_approvals += frappe.db.count("Netryx Approval Request", {"status": "Pending"})
+	if frappe.db.table_exists("Netryx Workflow Definition"):
+		active_workflows += frappe.db.count("Netryx Workflow Definition", {"status": "Active"})
+	employee_module_installed = bool(frappe.db.exists("DocType", "Employee"))
+	total_employees = (
+		frappe.db.count("Employee", {"status": "Active"})
+		if employee_module_installed
+		else 0
+	)
+	pending_todos = (
+		frappe.db.count("ToDo", {"status": "Open", "allocated_to": ["in", all_tenant_users]})
+		if all_tenant_users and frappe.db.table_exists("ToDo")
+		else 0
+	)
+	unread_notifications = (
+		frappe.db.count("Notification Log", {"for_user": ctx["user"], "read": 0})
+		if frappe.db.table_exists("Notification Log")
+		else 0
+	)
+
+	module_stats: list[dict] = []
+	if frappe.db.table_exists(MODULE_ACCESS_DOCTYPE) and all_tenant_users:
+		enabled_modules = frappe.get_all(
+			MODULE_ACCESS_DOCTYPE,
+			filters={"user": ["in", all_tenant_users], "enabled": 1},
+			pluck="module",
+		)
+		counts = Counter(m for m in enabled_modules if m)
+		module_stats = [
+			{"module": mod, "users": count}
+			for mod, count in counts.most_common()
+		]
+
+	user_usage_pct = min(100, round((active_users / user_limit) * 100)) if user_limit > 0 else 0
+	storage_usage_pct = (
+		min(100, round((storage_used_gb / storage_limit_gb) * 100)) if storage_limit_gb > 0 else 0
+	)
+
+	return {
+		"branding": get_branding_snapshot(),
+		"kpis": {
+			"total_users": total_users,
+			"active_users": active_users,
+			"inactive_users": inactive_users,
+			"active_workflows": active_workflows,
+			"pending_approvals": pending_approvals,
+			"pending_todos": pending_todos,
+			"total_employees": total_employees,
+			"employee_module_installed": employee_module_installed,
+			"unread_notifications": unread_notifications,
+		},
+		"subscription": {
+			"plan": entitlement["plan"],
+			"status": entitlement["status"],
+			"expiry_date": entitlement["expiry_date"],
+			"user_used": active_users,
+			"user_limit": user_limit,
+			"user_usage_pct": user_usage_pct,
+			"storage_used_gb": storage_used_gb,
+			"storage_limit_gb": storage_limit_gb,
+			"storage_usage_pct": storage_usage_pct,
+			"included_modules": entitlement["modules"],
+		},
+		"usage_stats": {
+			"module_adoption": module_stats,
+			"active_ratio_pct": round((active_users / total_users) * 100) if total_users else 0,
+		},
+		"recent_activity": _safe_recent_activity(all_tenant_users),
+		"notifications": _safe_notifications(
+			ctx["user"],
+			active_users,
+			user_limit,
+			storage_used_gb,
+			storage_limit_gb,
+			entitlement,
+			pending_approvals,
+		),
+	}

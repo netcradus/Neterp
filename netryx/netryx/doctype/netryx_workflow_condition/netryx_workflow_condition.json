@@ -1,0 +1,58 @@
+{
+ "actions": [],
+ "creation": "2026-12-14 09:00:00.000000",
+ "description": "Condition that must hold for a workflow definition to apply to a document.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "condition_field",
+  "fieldname",
+  "operator",
+  "value"
+ ],
+ "fields": [
+  {
+   "fieldname": "condition_field",
+   "fieldtype": "Select",
+   "label": "Condition Field",
+   "in_list_view": 1,
+   "reqd": 1,
+   "options": "Order Amount\nDiscount Percentage\nDepartment\nWarehouse\nCredit Status\nTransaction Value\nCustom Field"
+  },
+  {
+   "fieldname": "fieldname",
+   "fieldtype": "Data",
+   "label": "Document Field",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "operator",
+   "fieldtype": "Select",
+   "label": "Operator",
+   "in_list_view": 1,
+   "reqd": 1,
+   "default": ">",
+   "options": "=\n!=\n>\n>=\n<\n<=\nin\nnot in\nis set\nis not set"
+  },
+  {
+   "fieldname": "value",
+   "fieldtype": "Data",
+   "label": "Value",
+   "in_list_view": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-14 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Workflow Condition",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

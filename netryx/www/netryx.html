@@ -661,6 +661,8 @@ button:hover,.btn:hover{
 var frappe=window.frappe=window.frappe||{};
 </script>
 <!-- csrf_token -->
+<script id="netryx-boot" type="application/json">{{ netryx_boot_json }}</script>
+<script src="/assets/netryx/js/tenant/api_client.js"></script>
 <script>
 var PL={Starter:[3,2],Medium:[10,5],Premium:[50,10],Enterprise:["",""]};
 var S={"E-Commerce":["Products,Customers,Orders,Payments,Returns,Inventory","Sales & Revenue,Orders,Customers,Low Stock,Returns"],"Retail":["Products,Customers,Sales,Inventory","Sales & Revenue,Orders,Customers,Low Stock,Returns"],"Finance & Accounting":["Accounts,Invoices,Expenses,Payments,Reports","Revenue,Expenses,Profit,Receivables,Payables"],"Banking & Payments":["Bank Accounts,Reconciliation,Payments","Bank Balance,Transactions,Incoming / Outgoing,Pending Reconciliation"],"Sales & CRM":["Leads,Opportunities,Customers,Sales","Leads,Opportunities,Sales,Conversion,Follow-ups"],"Purchasing & Procurement":["Suppliers,Purchase Requests,Purchase Orders,Goods Receipt,Payments","Purchase Value,Pending Orders,Suppliers,Pending Receipts,Payables"],"Inventory & Warehouse":["Products,Warehouses,Stock,Receiving & Dispatch","Total Stock,Stock Value,Low Stock,Warehouse Stock"],"Real Estate":["Properties,Units,Tenants,Leases,Maintenance","Properties,Occupancy,Rent Collection,Pending Rent,Maintenance"],"Hospital / Healthcare":["Patients,Doctors,Appointments,Admissions,Billing","Patients,Appointments,Admissions,Available Beds,Revenue"],"School / Education":["Students,Teachers,Classes,Attendance,Fees,Exams","Students,Attendance,Fees,Exams,Classes"],"Restaurant / Food Service":["Menu,Tables,Orders,Kitchen,Billing","Sales,Orders,Tables,Kitchen Orders,Inventory"],"Food Delivery":["Restaurants,Customers,Orders,Delivery,Delivery Partners","Orders,Revenue,Active Deliveries,Delivery Partners"],"Travel & Tourism":["Packages,Hotels,Transport,Bookings,Customers","Bookings,Revenue,Upcoming Trips,Customers,Cancellations"],"Booking & Reservations":["Services,Availability,Customers,Reservations,Payments","Bookings,Revenue,Upcoming Reservations,Cancellations"],"Enterprise / Corporate":["Companies & Branches,Employees,Projects,Assets,Expenses","Employees,Projects,Expenses,Assets,Approvals"],"HR & Payroll":["Employees,Attendance,Leave,Payroll","Employees,Attendance,Leave,Payroll,Approvals"],"Logistics & Transportation":["Shipments,Vehicles,Drivers,Routes,Tracking","Shipments,Deliveries,Vehicles,Drivers,Tracking"],"Manufacturing":["Products,Bill of Materials,Production,Quality Control,Inventory","Production,Orders,Inventory,Raw Materials,Production Status"],"Construction":["Projects,Sites,Contractors,Materials,Expenses","Projects,Sites,Costs,Materials,Progress"],"Hospitality / Hotels":["Rooms,Guests,Reservations,Housekeeping,Billing","Occupancy,Reservations,Revenue,Available Rooms,Check-ins / Check-outs"]};
@@ -672,8 +674,19 @@ var T=[{n:"Sunrise Travels",d:"sunrise.netryx.app",p:"Medium",s:"Travel & Touris
 var U=[{n:"Neha Rao",e:"neha@sunrise.com",r:"Admin",ph:"98xxxxxx01",ds:"Owner",p:PN.slice()},{n:"Riya Sharma",e:"riya@sunrise.com",r:"Sales Head",ph:"98xxxxxx02",ds:"Sales",p:["Dashboard","Calendar","To Do","Email","Files","Workflow & Approvals","Reports"]},{n:"Arjun Mehta",e:"arjun@sunrise.com",r:"Staff",ph:"98xxxxxx03",ds:"Booking agent",p:["Dashboard","Calendar","To Do","Files"]}];
 T.forEach(function(t,i){t.c=i+1});var seq=T.length,tsort="new",tq="";
 var SO=[["new","Newest first"],["old","Oldest first"],["az","Name A to Z"],["za","Name Z to A"],["exp","Expiry soonest"],["st","Status"]];
-var LIM=10,SUB="Travel & Tourism",login="super",role="super",cur="sa:Dashboard",openS=SUB;
+var netryxBoot=(window.NetryxApi&&window.NetryxApi.getBootContext())||null;
+var LIM=10,SUB="Travel & Tourism",login="client",role="staff",authRole="staff",canSwitchRole=false,cur="main:Dashboard",openS=SUB;
+function applyBootContext(ctx){
+ netryxBoot=ctx||{};
+ authRole=netryxBoot.role_mode||"staff";
+ canSwitchRole=Boolean(netryxBoot.can_switch_role);
+ if(netryxBoot.tenant&&netryxBoot.tenant.sector){SUB=netryxBoot.tenant.sector;openS=SUB;}
+ login=authRole==="super"?"super":"client";
+ role=authRole;
+ cur=authRole==="super"?"sa:Dashboard":"main:Dashboard";
+}
 var $=function(i){return document.getElementById(i)},nav=$("nav"),q=$("q");
+function safeEsc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 
 function navIcon(n){
  var k=(n||"").toLowerCase(),p="";
@@ -711,7 +724,12 @@ function ic(p){return '<svg width="18" height="18" viewBox="0 0 24 24" fill="non
 function L(id,n,x,top){return '<a href="#" data-i="'+id+'" data-k="'+n.toLowerCase()+'" class="'+(top?'t':'')+(id===cur?' on':'')+'"><span class="nav-icon">'+navIcon(n)+'</span><span class="nav-label">'+n+(x?'<small class="bd">'+x+'</small>':'')+'</span></a>'}
 function G(n,key,it,o){return '<details'+(o?' open':'')+(key?' data-s="'+key+'"':'')+'><summary><span class="nav-icon">'+navIcon(n)+'</span><span class="nav-label">'+n+'</span></summary><div>'+it.join("")+'</div></details>'}
 function ok(n){return role!=="staff"||U[2].p.indexOf(n)>-1}
-function who(){return role==="super"?["Netryx Owner","Super admin"]:role==="admin"?[U[0].n,"Admin"]:[U[2].n,"Staff"]}
+function who(){
+ if(authRole!=="super"&&netryxBoot.full_name){
+  return [netryxBoot.full_name,netryxBoot.role_label||(role==="admin"?"Admin":"Staff")];
+ }
+ return role==="super"?["Netryx Owner","Super admin"]:role==="admin"?[U[0].n,"Admin"]:[U[2].n,"Staff"];
+}
 function build(){
  var h="",w=who();
 
@@ -781,11 +799,25 @@ function build(){
 
  h+=L("help:Guide","Help & User Guide","",1);
  nav.innerHTML=h;
- $("pb").innerHTML='<b>'+w[0][0]+'</b><span>'+w[0]+'<br><small>'+w[1]+'</small></span>';
- $("pm").innerHTML='<div class="pf"><b>'+w[0]+'</b><br><small>'+w[1]+'</small></div>'+["My Profile","Account Settings","Security & Privacy","Help Center"].map(function(i){return '<a data-t="'+i+'">'+i+'</a>'}).join("")+(role==="super"?'<hr><a data-m="super">Demo: super admin account</a><a data-m="client">Demo: client admin account</a>':'')+'<hr><a data-t="Sign Out">Sign Out</a>';
+ var avatarInitial=safeEsc((w[0]||"U").charAt(0).toUpperCase());
+ var displayName=safeEsc(w[0]);
+ var displayRole=safeEsc(w[1]);
+ $("pb").innerHTML='<b>'+avatarInitial+'</b><span>'+displayName+'<br><small>'+displayRole+'</small></span>';
+ $("pm").innerHTML='<div class="pf"><b>'+displayName+'</b><br><small>'+displayRole+'</small></div>'+["My Profile","Account Settings","Security & Privacy","Help Center"].map(function(i){return '<a data-t="'+i+'">'+i+'</a>'}).join("")+(canSwitchRole&&role==="super"?'<hr><a data-m="super">Demo: super admin account</a><a data-m="client">Demo: client admin account</a>':'')+'<hr><a data-t="Sign Out">Sign Out</a>';
  $("qm").innerHTML=["New task","New event","New email"].concat(role==="super"?["New tenant"]:[]).concat(role==="admin"?["New user"]:[]).map(function(i){return '<a>'+i+'</a>'}).join("");
 }
-function ro(){var o=login==="super"?[["super","Super admin"],["admin","Admin"],["staff","Member"]]:[["admin","Admin"],["staff","Staff"]];$("rl").innerHTML=o.map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>'}).join("");$("rl").value=role;$("ds").style.display=login==="super"?"":"none"}
+function ro(){
+ if(!canSwitchRole){
+  $("rl").style.display="none";
+  $("ds").style.display="none";
+  return;
+ }
+ var o=login==="super"?[["super","Super admin"],["admin","Admin"],["staff","Member"]]:[["admin","Admin"],["staff","Staff"]];
+ $("rl").innerHTML=o.map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>'}).join("");
+ $("rl").value=role;
+ $("rl").style.display="";
+ $("ds").style.display=login==="super"?"":"none";
+}
 function tt(h,rows){return '<table><tr><th>'+h.join('</th><th>')+'</th></tr>'+rows+'</table>'}
 function tbl(h,rows){return '<div class="card">'+tt(h,rows)+'</div>'}
 function tr(c,x){return '<tr'+(x||"")+'><td>'+c.join('</td><td>')+'</td></tr>'}
@@ -1429,7 +1461,16 @@ function loadBilling(){
  });
 }
 
+function isRouteAllowed(route){
+ if(!route)return false;
+ if(route.indexOf("sa:")===0&&role!=="super")return false;
+ if(role==="staff"&&(route==="main:Users"||route==="main:Roles & permissions"||route==="main:Subscription & usage"))return false;
+ return true;
+}
 function show(){
+ if(!isRouteAllowed(cur)){
+  cur=role==="super"?"sa:Dashboard":"main:Dashboard";
+ }
  var p=cur.split(":"),h;
  if(cur==="sa:Settings")h=SET(true);else if(cur==="main:Settings")h=SET(false);else if(cur==="sa:Dashboard")h=SAD();else if(cur==="sa:Tenants")h=TEN();else if(cur==="sa:Plans")h=PLN();else if(cur==="sa:Billing")h=BILL();else if(cur==="sa:Sector packs")h=PCK();else if(cur==="sa:Usage and storage")h=USE();
  else if(cur==="main:Dashboard")h=SD(SUB);else if(p[0]==="sec")h=p[2]==="Dashboard"?SD(p[1]):MOD(p[1],p[2]);
@@ -1440,6 +1481,10 @@ function show(){
  if(cur==="sa:Tenants"){$("ts").oninput=function(){tq=this.value;flt()};$("so").onchange=function(){tsort=this.value;show()};flt()}
 }
 function go(i){
+ if(!isRouteAllowed(i)){
+  toast("You do not have permission to open this screen");
+  return;
+ }
  cur=i;
  show();
  if(i==="main:Chat"||i==="app:Notifications"){
@@ -1676,8 +1721,14 @@ applySidebarMode();
 nav.addEventListener("toggle",function(e){var d=e.target;if(q.value||!d.dataset||!d.dataset.s||!d.open)return;openS=d.dataset.s;[].forEach.call(nav.querySelectorAll("details[data-s]"),function(x){if(x!==d)x.open=false})},true);
 $("pg").onclick=function(e){var r=e.target.closest("tr[data-i]"),id=e.target.id;
  if(r)detail(r.dataset.i);else if(id==="ad")addT();else if(id==="au")addU();else if(id==="va"||id==="saPending")go("sa:Tenants");else if(id==="upg")toast("Upgrade opens once billing is connected")};
-$("rl").onchange=function(){role=this.value;home();redo()};
-$("ds").onchange=function(){SUB=this.value;openS=SUB;cur="main:Dashboard";redo()};
+$("rl").onchange=function(){
+ if(!canSwitchRole){this.value=role;return}
+ role=this.value;home();redo();
+};
+$("ds").onchange=function(){
+ if(authRole!=="super")return;
+ SUB=this.value;openS=SUB;cur="main:Dashboard";redo();
+};
 q.oninput=function(){var v=q.value.trim().toLowerCase();
  if(!v){redo();return}
  nav.querySelectorAll("details").forEach(function(d){var n=0;d.querySelectorAll("a").forEach(function(a){var m=a.dataset.k.indexOf(v)>-1;a.style.display=m?"":"none";if(m)n++});d.style.display=n?"":"none";d.open=n>0});
@@ -1690,7 +1741,22 @@ document.onclick=closeD;
 $("msm").innerHTML='<a>Riya: Quotation approved</a><a>Arjun: Please check the booking</a>';
 $("nm").innerHTML='<a>New tenant request: FinPro Solutions</a><a>Storage at 80%: Sunrise Travels</a><a>Approval pending: Expense Approval</a>';
 $("qm").onclick=function(e){var t=e.target.textContent;if(e.target.tagName!=="A")return;if(t==="New tenant")addT();else if(t==="New user")addU();else toast(t+" opens once this screen is connected")};
-$("pm").onclick=function(e){var a=e.target.closest("a");if(!a)return;if(a.dataset.m){login=a.dataset.m;role=login==="super"?"super":"admin";ro();home();redo();toast("Switched demo account")}else toast(a.dataset.t+" connects later")};
+$("pm").onclick=function(e){
+ var a=e.target.closest("a");
+ if(!a)return;
+ if(a.dataset.m){
+  if(!canSwitchRole){toast("Role switching is restricted to Super Admin");return}
+  login=a.dataset.m;role=login==="super"?"super":"admin";ro();home();redo();toast("Switched demo account");
+ }else if(a.dataset.t==="Sign Out"){
+  if(window.NetryxApi&&window.NetryxApi.logout){
+   window.NetryxApi.logout();
+  }else{
+   window.location.href="/login";
+  }
+ }else{
+  toast(a.dataset.t+" connects later");
+ }
+};
 $("th").onclick=function(){var h=document.documentElement;h.dataset.theme=h.dataset.theme==="dark"?"light":"dark"};
 $("fs").onclick=function(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()};
 $("up").onclick=function(e){e.preventDefault();toast("Upgrade opens once billing is connected")};
@@ -1699,7 +1765,24 @@ $("fs").innerHTML=ic('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>');
 $("ms").innerHTML=ic('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/>')+'<i class="dot"></i>';
 $("bl").innerHTML=ic('<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/>')+'<i class="dot"></i>';
 $("ds").innerHTML=SEC.map(function(s){return '<option value="'+s+'">'+s+'</option>'}).join("");$("ds").value=SUB;
-ro();build();show();
+if(netryxBoot&&netryxBoot.role_mode){
+ applyBootContext(netryxBoot);
+ $("ds").value=SUB;
+ ro();build();show();
+}else if(window.NetryxApi){
+ $("rl").style.display="none";
+ $("ds").style.display="none";
+ $("pg").innerHTML='<div class="card"><div class="crumb">Loading workspace...</div></div>';
+ window.NetryxApi.get("netryx.tenant_api.auth.get_session_context").then(function(ctx){
+  applyBootContext(ctx);
+  $("ds").value=SUB;
+  ro();build();show();
+ }).catch(function(err){
+  $("pg").innerHTML='<div class="card"><h2>Access Denied</h2><p class="crumb">'+safeEsc(err&&err.message?err.message:"Unable to verify your Netryx session.")+'</p></div>';
+ });
+}else{
+ ro();build();show();
+}
 </script>
 </body>
 </html>
