@@ -113,6 +113,10 @@ export default function App() {
     setBranding((prev) => ({ ...(prev || {}), ...next }))
   }
 
+  const handleUnreadChange = useCallback((count) => {
+    setSession((prev) => (prev ? { ...prev, unread_notifications: count } : prev))
+  }, [])
+
   if (bootError) {
     return (
       <div className="nx-gate">
@@ -174,7 +178,9 @@ export default function App() {
         {activePage === 'roles' && <RolesPage notify={notify} />}
         {activePage === 'apps' && <AppsPage notify={notify} onNavigate={navigate} />}
         {activePage === 'workflows' && <WorkflowsPage notify={notify} currentUser={session.user} />}
-        {activePage === 'notifications' && <NotificationsPage notify={notify} />}
+        {activePage === 'notifications' && (
+          <NotificationsPage notify={notify} onNavigate={navigate} onUnreadChange={handleUnreadChange} />
+        )}
         {activePage === 'reports' && <ReportsPage />}
         {activePage === 'subscription' && <SubscriptionPage />}
         {activePage === 'settings' && (

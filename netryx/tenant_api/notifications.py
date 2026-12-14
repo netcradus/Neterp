@@ -6,6 +6,7 @@ import frappe
 from frappe import _
 from frappe.defaults import get_defaults_for, set_default
 
+from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.guards import (
 	get_entitlement_snapshot,
 	get_storage_usage_gb,
@@ -106,14 +107,25 @@ def _build_system_alerts(alert_prefs: dict) -> list[dict]:
 			"timestamp": frappe.utils.now(),
 		})
 
-	if alert_prefs.get("notify_pending_approvals", True) and frappe.db.table_exists("Workflow Action"):
-		pending = frappe.db.count("Workflow Action", {"status": "Open"})
+	if alert_prefs.get("notify_pending_approvals", True):
+		netryx_pending = (
+			frappe.db.count("Netryx Approval Request", {"status": "Pending"})
+			if frappe.db.table_exists("Netryx Approval Request")
+			else 0
+		)
+		legacy_pending = (
+			frappe.db.count("Workflow Action", {"status": "Open"})
+			if frappe.db.table_exists("Workflow Action")
+			else 0
+		)
+		pending = netryx_pending + legacy_pending
 		if pending > 0:
 			alerts.append({
 				"id": "system-pending-approvals",
 				"title": f"{pending} workflow approval request(s) awaiting action",
 				"type": "Action",
 				"source": "Workflow Queue",
+				"link": "workflows/pending",
 				"timestamp": frappe.utils.now(),
 			})
 
@@ -163,15 +175,20 @@ def get_notifications(unread_only: int = 0, limit: int = 30) -> dict:
 			limit_page_length=clean_limit,
 		)
 		for r in rows:
+			subj = r.title or r.subject or "Notification"
+			link = ""
+			if "approval" in subj.lower() or "escalated" in subj.lower():
+				link = "workflows/my-tasks"
 			items.append({
 				"name": r.name,
-				"title": r.title or r.subject or "Notification",
+				"title": subj,
 				"description": frappe.utils.strip_html_tags(r.description or "")[:240],
 				"type": r.type or "Info",
 				"read": int(r.read or 0),
 				"from_user": r.from_user or "System",
 				"document_type": r.document_type or "",
 				"document_name": r.document_name or "",
+				"link": link,
 				"creation": str(r.creation),
 			})
 
@@ -265,6 +282,12 @@ def save_notification_preferences(
 		"daily_digest_enabled": bool(int(daily_digest_enabled)),
 	}
 	set_default(TENANT_ALERT_PREFS_KEY, json.dumps(tenant_prefs, sort_keys=True), parent="__default")
+	record_admin_audit(
+		"Notifications",
+		"Notification Preferences Saved",
+		f"Updated notification settings (quota threshold {clean_threshold}%)",
+		target=user,
+	)
 	frappe.db.commit()
 
 	return {

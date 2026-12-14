@@ -4,13 +4,16 @@ import { StatusBadge } from '../../components/StatusBadge'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { apiGet, apiPost } from '../../services/api'
 
-export function NotificationsPage({ notify }) {
+export function NotificationsPage({ notify, onNavigate, onUnreadChange }) {
   const [unreadOnly, setUnreadOnly] = useState(false)
   const { data, loading, error, reload } = useAsyncData(
     () =>
       apiGet('netryx.tenant_api.notifications.get_notifications', {
         unread_only: unreadOnly ? 1 : 0,
         limit: 50,
+      }).then((res) => {
+        onUnreadChange?.(res?.unread_count ?? 0)
+        return res
       }),
     [unreadOnly],
   )
@@ -148,7 +151,21 @@ export function NotificationsPage({ notify }) {
                       {alert.source} • {alert.timestamp}
                     </small>
                   </div>
-                  <StatusBadge status={alert.type} />
+                  <div className="nx-row-actions">
+                    <StatusBadge status={alert.type} />
+                    {alert.link && onNavigate ? (
+                      <button
+                        type="button"
+                        className="nx-btn nx-btn-sm"
+                        onClick={() => {
+                          window.location.hash = alert.link
+                          onNavigate(alert.link.split('/')[0])
+                        }}
+                      >
+                        Open
+                      </button>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -185,6 +202,18 @@ export function NotificationsPage({ notify }) {
                   </div>
                   <div className="nx-row-actions">
                     <StatusBadge status={item.read ? 'Completed' : 'Open'} />
+                    {item.link && onNavigate ? (
+                      <button
+                        type="button"
+                        className="nx-btn nx-btn-sm"
+                        onClick={() => {
+                          window.location.hash = item.link
+                          onNavigate(item.link.split('/')[0])
+                        }}
+                      >
+                        Open
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="nx-btn nx-btn-sm"

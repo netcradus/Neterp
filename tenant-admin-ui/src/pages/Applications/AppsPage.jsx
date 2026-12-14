@@ -216,9 +216,10 @@ export function AppsPage({ notify, onNavigate }) {
                       type="button"
                       className="nx-btn nx-btn-sm nx-btn-primary"
                       onClick={() => openAppTarget(app)}
-                      disabled={!app.workspace_enabled}
+                      disabled={!app.workspace_enabled || !app.doctype_available}
+                      title={!app.doctype_available ? 'Required backend DocType is not installed on this site' : ''}
                     >
-                      Open
+                      {app.doctype_available ? 'Open' : 'Unavailable'}
                     </button>
                     <button
                       type="button"

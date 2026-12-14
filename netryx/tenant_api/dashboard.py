@@ -3,7 +3,9 @@
 from collections import Counter
 
 import frappe
+from frappe.utils import now_datetime
 
+from netryx.tenant_api.audit import AUDIT_SUBJECT_PREFIX, parse_audit_comment
 from netryx.tenant_api.auth import get_branding_snapshot
 from netryx.tenant_api.guards import (
 	MODULE_ACCESS_DOCTYPE,
@@ -15,10 +17,46 @@ from netryx.tenant_api.guards import (
 
 
 def _safe_recent_activity(tenant_users: list[str]) -> list[dict]:
-	"""Gather recent tenant activity from Activity Log (if available) and User/Workflow updates."""
+	"""Gather recent tenant activity from Admin Audit, Workflow Approval Log, Activity Log, and User updates."""
 	items: list[dict] = []
+	tenant_set = set(tenant_users)
 
-	# Frappe 17 may store Activity Log outside MariaDB; guard cleanly.
+	if frappe.db.table_exists("Comment"):
+		comments = frappe.get_all(
+			"Comment",
+			filters={"subject": ["like", f"{AUDIT_SUBJECT_PREFIX}%"]},
+			fields=["name", "subject", "content", "comment_email", "owner", "creation"],
+			order_by="creation desc",
+			limit=8,
+		)
+		for row in comments:
+			parsed = parse_audit_comment(row)
+			items.append({
+				"id": parsed["id"],
+				"title": f"{parsed['action']}: {parsed['details']}",
+				"actor": parsed["actor"],
+				"timestamp": parsed["timestamp"],
+				"category": parsed["category"],
+			})
+
+	if frappe.db.table_exists("Netryx Approval Log"):
+		wf_logs = frappe.get_all(
+			"Netryx Approval Log",
+			fields=["name", "action", "actor", "reference_doctype", "reference_name", "workflow_name", "creation"],
+			order_by="creation desc",
+			limit=8,
+		)
+		for row in wf_logs:
+			ref = f"{row.reference_doctype} {row.reference_name}".strip() if row.reference_name else (row.workflow_name or "Workflow")
+			items.append({
+				"id": f"wflog-{row.name}",
+				"title": f"{row.action} · {ref}",
+				"actor": row.actor if row.actor in tenant_set else (row.actor or "Workflow Engine"),
+				"timestamp": str(row.creation),
+				"category": "Workflows",
+			})
+
+	# Frappe 17 stores Activity Log as virtual/log backend; guard cleanly.
 	try:
 		if frappe.db.exists("DocType", "Activity Log") and tenant_users:
 			logs = frappe.get_all(
@@ -26,7 +64,7 @@ def _safe_recent_activity(tenant_users: list[str]) -> list[dict]:
 				filters={"user": ["in", tenant_users]},
 				fields=["name", "subject", "operation", "user", "creation", "status"],
 				order_by="creation desc",
-				limit_page_length=8,
+				limit=6,
 			)
 			for row in logs:
 				items.append({
@@ -39,13 +77,13 @@ def _safe_recent_activity(tenant_users: list[str]) -> list[dict]:
 	except Exception:
 		pass
 
-	if not items and tenant_users:
+	if len(items) < 6 and tenant_users:
 		recent_users = frappe.get_all(
 			"User",
 			filters={"name": ["in", tenant_users]},
 			fields=["name", "full_name", "email", "enabled", "modified"],
 			order_by="modified desc",
-			limit_page_length=5,
+			limit=5,
 		)
 		for row in recent_users:
 			items.append({
@@ -56,6 +94,7 @@ def _safe_recent_activity(tenant_users: list[str]) -> list[dict]:
 				"category": "User Directory",
 			})
 
+	items.sort(key=lambda item: item["timestamp"], reverse=True)
 	return items[:8]
 
 
@@ -135,14 +174,33 @@ def get_dashboard_overview() -> dict:
 	user_limit = entitlement["user_limit"]
 	storage_limit_gb = entitlement["storage_limit_gb"]
 
-	pending_approvals = (
+	netryx_pending = (
+		frappe.db.count("Netryx Approval Request", {"status": "Pending"})
+		if frappe.db.table_exists("Netryx Approval Request")
+		else 0
+	)
+	legacy_pending = (
 		frappe.db.count("Workflow Action", {"status": "Open"})
 		if frappe.db.table_exists("Workflow Action")
 		else 0
 	)
-	active_workflows = (
+	pending_approvals = netryx_pending + legacy_pending
+
+	netryx_active_wf = (
+		frappe.db.count("Netryx Workflow Definition", {"status": "Active"})
+		if frappe.db.table_exists("Netryx Workflow Definition")
+		else 0
+	)
+	legacy_active_wf = (
 		frappe.db.count("Workflow", {"is_active": 1})
 		if frappe.db.table_exists("Workflow")
+		else 0
+	)
+	active_workflows = netryx_active_wf + legacy_active_wf
+
+	overdue_approvals = (
+		frappe.db.count("Netryx Approval Task", {"status": "Open", "due_on": ["<", now_datetime()]})
+		if frappe.db.table_exists("Netryx Approval Task")
 		else 0
 	)
 	# Netryx workflow engine (Workflow Management Center) approvals and definitions.
@@ -193,6 +251,7 @@ def get_dashboard_overview() -> dict:
 			"inactive_users": inactive_users,
 			"active_workflows": active_workflows,
 			"pending_approvals": pending_approvals,
+			"overdue_approvals": overdue_approvals,
 			"pending_todos": pending_todos,
 			"total_employees": total_employees,
 			"employee_module_installed": employee_module_installed,

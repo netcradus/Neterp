@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { EmptyState } from '../../components/EmptyState'
 import { Icon } from '../../components/Icons'
 import { Modal } from '../../components/Modal'
+import { Pagination } from '../../components/Pagination'
 import { StatusBadge } from '../../components/StatusBadge'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { apiGet, apiPost } from '../../services/api'
+
+const PAGE_LENGTH = 15
 
 const INITIAL_FORM = {
   first_name: '',
@@ -18,12 +22,15 @@ const INITIAL_FORM = {
 
 export function UsersPage({ notify, currentUser }) {
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+  const [page, setPage] = useState(1)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState(null)
   const [form, setForm] = useState(INITIAL_FORM)
   const [submitting, setSubmitting] = useState(false)
+  const [statusConfirmUser, setStatusConfirmUser] = useState(null)
   const [permModalUser, setPermModalUser] = useState(null)
   const [permList, setPermList] = useState([])
   const [permAllowedDoctypes, setPermAllowedDoctypes] = useState([])
@@ -31,15 +38,24 @@ export function UsersPage({ notify, currentUser }) {
   const [permValue, setPermValue] = useState('')
   const [permLoading, setPermLoading] = useState(false)
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [search])
+
   const { data, loading, error, reload } = useAsyncData(
     () =>
       apiGet('netryx.tenant_api.users.list_users', {
-        search,
+        search: debouncedSearch,
         status: statusFilter,
         role: roleFilter,
-        limit: 100,
+        limit: PAGE_LENGTH,
+        offset: (page - 1) * PAGE_LENGTH,
       }),
-    [search, statusFilter, roleFilter],
+    [debouncedSearch, statusFilter, roleFilter, page],
   )
 
   const users = data?.users || []
@@ -160,18 +176,15 @@ export function UsersPage({ notify, currentUser }) {
     }
   }
 
-  const handleToggleStatus = async (u) => {
-    const nextStatus = u.enabled ? 0 : 1
-    try {
-      await apiPost('netryx.tenant_api.users.set_user_status', {
-        user: u.name,
-        enabled: nextStatus,
-      })
-      notify(`${u.full_name} ${nextStatus ? 'activated' : 'deactivated'}.`, 'success')
-      reload()
-    } catch (err) {
-      notify(err.message || 'Unable to change user status.', 'error')
-    }
+  const handleToggleStatus = async () => {
+    if (!statusConfirmUser) return
+    const nextStatus = statusConfirmUser.enabled ? 0 : 1
+    await apiPost('netryx.tenant_api.users.set_user_status', {
+      user: statusConfirmUser.name,
+      enabled: nextStatus,
+    })
+    notify(`${statusConfirmUser.full_name} ${nextStatus ? 'activated' : 'deactivated'}.`, 'success')
+    reload()
   }
 
   const atLimit = quota.limit > 0 && quota.active >= quota.limit
@@ -215,7 +228,10 @@ export function UsersPage({ notify, currentUser }) {
           <select
             className="nx-select"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value)
+              setPage(1)
+            }}
             aria-label="Filter by status"
           >
             <option value="">All statuses</option>
@@ -226,7 +242,10 @@ export function UsersPage({ notify, currentUser }) {
           <select
             className="nx-select"
             value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
+            onChange={(e) => {
+              setRoleFilter(e.target.value)
+              setPage(1)
+            }}
             aria-label="Filter by role"
           >
             <option value="">All roles</option>
@@ -315,7 +334,7 @@ export function UsersPage({ notify, currentUser }) {
                             className={`nx-btn nx-btn-sm${u.enabled ? ' nx-btn-danger' : ''}`}
                             disabled={isSelf && Boolean(u.enabled)}
                             title={isSelf ? 'You cannot deactivate your own account' : ''}
-                            onClick={() => handleToggleStatus(u)}
+                            onClick={() => setStatusConfirmUser(u)}
                           >
                             {u.enabled ? 'Deactivate' : 'Activate'}
                           </button>
@@ -328,7 +347,24 @@ export function UsersPage({ notify, currentUser }) {
             </table>
           </div>
         )}
+        {!loading && !error && users.length > 0 ? (
+          <Pagination page={page} pageLength={PAGE_LENGTH} total={data?.total || users.length} onChange={setPage} />
+        ) : null}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(statusConfirmUser)}
+        title={statusConfirmUser?.enabled ? 'Deactivate tenant user' : 'Activate tenant user'}
+        message={
+          statusConfirmUser?.enabled
+            ? `${statusConfirmUser.full_name} (${statusConfirmUser.email}) will immediately lose access to the tenant workspace.`
+            : `${statusConfirmUser?.full_name} (${statusConfirmUser?.email}) will regain access to the tenant workspace.`
+        }
+        confirmLabel={statusConfirmUser?.enabled ? 'Deactivate' : 'Activate'}
+        danger={Boolean(statusConfirmUser?.enabled)}
+        onConfirm={handleToggleStatus}
+        onClose={() => setStatusConfirmUser(null)}
+      />
 
       <Modal
         open={modalOpen}

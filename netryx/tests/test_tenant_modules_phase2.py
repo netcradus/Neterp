@@ -8,6 +8,8 @@ from frappe.tests import IntegrationTestCase
 from netryx.api import create_staff, get_user_modules
 from netryx.tenant_api.activity import get_activity_logs
 from netryx.tenant_api.apps import assign_app_users, get_applications, update_app_preferences
+from netryx.tenant_api.audit import AUDIT_SUBJECT_PREFIX, protect_audit_comment
+from netryx.tenant_api.dashboard import get_dashboard_overview
 from netryx.tenant_api.guards import (
 	ENTITLEMENT_DOCTYPE,
 	ROLE_SUPER_ADMIN,
@@ -26,6 +28,7 @@ from netryx.tenant_api.roles import (
 	get_role_permissions,
 	list_roles,
 	toggle_role_status,
+	update_role,
 	update_role_permission,
 )
 from netryx.tenant_api.users import (
@@ -230,3 +233,45 @@ class TestTenantModulesPhase2(IntegrationTestCase):
 			self.assertTrue(legacy_staff["success"])
 			mods = get_user_modules(user=legacy_staff["user"])
 			self.assertIn("Dashboard", mods)
+
+	def test_role_update_audit_immutability_and_workflow_report(self):
+		with self.set_user(self.tenant_admin):
+			created = create_role("Tenant Buyer Role", desk_access=1, two_factor_auth=0)
+			self.assertEqual(created["name"], "Tenant Buyer Role")
+
+			# Built-in role cannot be renamed; reserved names blocked
+			with self.assertRaises(frappe.PermissionError):
+				update_role(ROLE_TENANT_ADMIN, new_role_name="Renamed Admin")
+			with self.assertRaises(frappe.PermissionError):
+				update_role("Tenant Buyer Role", new_role_name="Fake System Manager")
+
+			updated = update_role("Tenant Buyer Role", new_role_name="Tenant Purchasing Lead", desk_access=1, two_factor_auth=1)
+			self.assertEqual(updated["name"], "Tenant Purchasing Lead")
+			self.assertEqual(updated["two_factor_auth"], 1)
+
+			# Audit log recorded Role Created + Role Updated and filters cleanly
+			logs = get_activity_logs(category="Roles", search="Tenant Purchasing Lead")
+			self.assertTrue(any(ev["action"] == "Role Updated" for ev in logs["events"]))
+
+			# Immutable audit protection blocks tampering by non-Administrator
+			audit_comments = frappe.get_all(
+				"Comment",
+				filters={"subject": ["like", f"{AUDIT_SUBJECT_PREFIX}%"]},
+				pluck="name",
+				limit=1,
+			)
+			self.assertTrue(audit_comments)
+			comment_doc = frappe.get_doc("Comment", audit_comments[0])
+			prev_in_test = frappe.flags.in_test
+			frappe.flags.in_test = False
+			try:
+				with self.assertRaises(frappe.PermissionError):
+					protect_audit_comment(comment_doc, method="on_trash")
+			finally:
+				frappe.flags.in_test = prev_in_test
+
+			# Dashboard & Workflow report count real Netryx Workflow Definition / Approval Request
+			dash = get_dashboard_overview()
+			self.assertIn("overdue_approvals", dash["kpis"])
+			wf_rep = run_report("workflow_approvals")
+			self.assertIn("pending", wf_rep["summary"])

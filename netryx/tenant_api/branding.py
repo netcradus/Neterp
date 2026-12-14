@@ -6,6 +6,7 @@ import re
 import frappe
 from frappe import _
 
+from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.auth import get_branding_snapshot
 from netryx.tenant_api.guards import PROFILE_DOCTYPE, require_tenant_admin
 
@@ -77,6 +78,11 @@ def save_branding(
 		doc.secondary_color = clean_sec
 
 	doc.save(ignore_permissions=True)
+	record_admin_audit(
+		"Branding",
+		"Branding Updated",
+		f"Updated workspace branding for '{doc.business_name}'",
+	)
 	frappe.db.commit()
 
 	return get_branding_snapshot()
@@ -130,6 +136,11 @@ def upload_branding_asset(kind: str = "logo") -> dict:
 		profile_doc.business_name = "Netryx Workspace"
 	profile_doc.set(kind, file_doc.file_url)
 	profile_doc.save(ignore_permissions=True)
+	record_admin_audit(
+		"Branding",
+		"Branding Asset Uploaded",
+		f"Uploaded {kind} asset ({filename})",
+	)
 	frappe.db.commit()
 
 	return {

@@ -79,6 +79,11 @@ def build_session_context() -> dict:
 			"status": entitlement["status"],
 		},
 		"branding": branding,
+		"unread_notifications": (
+			frappe.db.count("Notification Log", {"for_user": ctx["user"], "read": 0})
+			if frappe.db.table_exists("Notification Log")
+			else 0
+		),
 		"logout_endpoint": "/api/method/logout",
 	}
 

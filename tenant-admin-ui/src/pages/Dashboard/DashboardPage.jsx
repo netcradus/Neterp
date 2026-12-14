@@ -60,6 +60,9 @@ export function DashboardPage({ onNavigate }) {
           <button type="button" className="nx-btn" onClick={reload}>
             Refresh
           </button>
+          <button type="button" className="nx-btn" onClick={() => onNavigate('workflows')}>
+            Workflow Center
+          </button>
           <button
             type="button"
             className="nx-btn nx-btn-primary"
@@ -136,6 +139,9 @@ export function DashboardPage({ onNavigate }) {
             <div>
               <small>Pending Work</small>
               <strong>{(kpis.pending_approvals ?? 0) + (kpis.pending_todos ?? 0)}</strong>
+              {kpis.overdue_approvals > 0 ? (
+                <div className="nx-muted" style={{ fontSize: 11 }}>{kpis.overdue_approvals} overdue</div>
+              ) : null}
             </div>
             <div>
               <small>{kpis.employee_module_installed ? 'Active Employees' : 'Entitled Modules'}</small>
@@ -154,7 +160,9 @@ export function DashboardPage({ onNavigate }) {
               <h2>Important Notifications</h2>
               <p className="nx-muted">Quota alerts, pending approvals, and system notices</p>
             </div>
-            <Icon name="bell" size={18} />
+            <button type="button" className="nx-btn nx-btn-sm" onClick={() => onNavigate('notifications')}>
+              View all
+            </button>
           </div>
 
           {notifications.length === 0 ? (
@@ -215,6 +223,9 @@ export function DashboardPage({ onNavigate }) {
               <h2>Recent Activity</h2>
               <p className="nx-muted">Latest tenant account and configuration events</p>
             </div>
+            <button type="button" className="nx-btn nx-btn-sm" onClick={() => onNavigate('reports')}>
+              Audit Log
+            </button>
           </div>
 
           {activity.length === 0 ? (

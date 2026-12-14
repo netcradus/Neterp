@@ -491,7 +491,10 @@ export function WorkflowBuilder({ name, readOnly = false, onClose, notify }) {
         <div className="nx-card-head">
           <div>
             <h2>Approval Stages</h2>
-            <p className="nx-muted">Stages run in order; a stage completes when its minimum approvals are met.</p>
+            <p className="nx-muted">
+              Stages run sequentially (1 → N); multiple role/user approvers within a stage act in parallel until
+              Minimum Approvals is met.
+            </p>
           </div>
           <div className="nx-row-actions">
             <select

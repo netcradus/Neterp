@@ -145,12 +145,35 @@ export function DashboardLayout({
             {canOpen('notifications') ? (
               <button
                 type="button"
-                className="nx-icon-btn"
+                className="nx-icon-btn nx-bell-btn"
                 onClick={() => handleSelect('notifications')}
                 title="Notifications & Alerts"
                 aria-label="Notifications"
+                style={{ position: 'relative' }}
               >
                 <Icon name="bell" size={18} />
+                {session?.unread_notifications > 0 ? (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: -4,
+                      right: -4,
+                      minWidth: 17,
+                      height: 17,
+                      borderRadius: 99,
+                      background: 'var(--nx-primary)',
+                      color: '#fff',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '0 4px',
+                    }}
+                  >
+                    {session.unread_notifications > 99 ? '99+' : session.unread_notifications}
+                  </span>
+                ) : null}
               </button>
             ) : null}
 

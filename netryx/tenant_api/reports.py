@@ -166,29 +166,96 @@ def _report_app_usage() -> dict:
 	}
 
 
-def _report_workflow_approvals(from_date: str | None, to_date: str | None) -> dict:
+def _report_workflow_approvals(
+	from_date: str | None,
+	to_date: str | None,
+	status_filter: str | None = None,
+) -> dict:
 	columns = [
 		{"key": "reference_doctype", "label": "Document Type"},
 		{"key": "reference_name", "label": "Record"},
-		{"key": "workflow_state", "label": "Current State"},
-		{"key": "status", "label": "Queue Status"},
-		{"key": "user", "label": "Assigned Approver"},
-		{"key": "creation", "label": "Created On"},
+		{"key": "workflow_name", "label": "Workflow"},
+		{"key": "current_stage_name", "label": "Stage"},
+		{"key": "status", "label": "Status"},
+		{"key": "priority", "label": "Priority"},
+		{"key": "requested_by", "label": "Requested By"},
+		{"key": "amount", "label": "Amount"},
+		{"key": "creation", "label": "Requested On"},
 	]
+	if frappe.db.table_exists("Netryx Approval Request"):
+		filters = {}
+		if status_filter:
+			filters["status"] = status_filter
+		reqs = frappe.get_all(
+			"Netryx Approval Request",
+			filters=filters,
+			fields=[
+				"reference_doctype",
+				"reference_name",
+				"workflow_name",
+				"current_stage_name",
+				"status",
+				"priority",
+				"requested_by",
+				"amount",
+				"requested_on",
+				"creation",
+			],
+			order_by="creation desc",
+			limit=200,
+		)
+		rows = []
+		pending_count = 0
+		approved_count = 0
+		rejected_count = 0
+		for r in reqs:
+			ts = r.requested_on or r.creation
+			if not _in_date_range(ts, from_date, to_date):
+				continue
+			if r.status == "Pending":
+				pending_count += 1
+			elif r.status == "Approved":
+				approved_count += 1
+			elif r.status == "Rejected":
+				rejected_count += 1
+			rows.append({
+				"reference_doctype": r.reference_doctype or "",
+				"reference_name": r.reference_name or "",
+				"workflow_name": r.workflow_name or "",
+				"current_stage_name": r.current_stage_name or "",
+				"status": r.status or "",
+				"priority": r.priority or "Normal",
+				"requested_by": r.requested_by or "",
+				"amount": float(r.amount or 0),
+				"creation": str(ts)[:19],
+			})
+		return {
+			"columns": columns,
+			"rows": rows,
+			"summary": {
+				"total": len(rows),
+				"pending": pending_count,
+				"approved": approved_count,
+				"rejected": rejected_count,
+			},
+		}
+
 	if not frappe.db.table_exists("Workflow Action"):
-		return {"columns": columns, "rows": [], "summary": {"open": 0, "completed": 0, "total": 0}}
+		return {"columns": columns, "rows": [], "summary": {"pending": 0, "approved": 0, "total": 0}}
 
 	actions = frappe.get_all(
 		"Workflow Action",
 		fields=["reference_doctype", "reference_name", "workflow_state", "status", "user", "creation"],
 		order_by="creation desc",
-		limit_page_length=200,
+		limit=200,
 	)
 	rows = []
 	open_count = 0
 	completed_count = 0
 	for a in actions:
 		if not _in_date_range(a.creation, from_date, to_date):
+			continue
+		if status_filter and a.status != status_filter:
 			continue
 		if a.status == "Open":
 			open_count += 1
@@ -197,16 +264,19 @@ def _report_workflow_approvals(from_date: str | None, to_date: str | None) -> di
 		rows.append({
 			"reference_doctype": a.reference_doctype or "",
 			"reference_name": a.reference_name or "",
-			"workflow_state": a.workflow_state or "",
+			"workflow_name": "Frappe Workflow",
+			"current_stage_name": a.workflow_state or "",
 			"status": a.status or "",
-			"user": a.user or "",
+			"priority": "Normal",
+			"requested_by": a.user or "",
+			"amount": 0,
 			"creation": str(a.creation)[:19],
 		})
 
 	return {
 		"columns": columns,
 		"rows": rows,
-		"summary": {"total": len(rows), "open": open_count, "completed": completed_count},
+		"summary": {"total": len(rows), "pending": open_count, "approved": completed_count},
 	}
 
 
@@ -292,6 +362,7 @@ def run_report(
 	report_type: str = "user_directory",
 	from_date: str | None = None,
 	to_date: str | None = None,
+	status: str | None = None,
 ) -> dict:
 	"""Execute a specific tenant-scoped report and return rows plus sanitized CSV data."""
 	require_tenant_admin()
@@ -305,7 +376,7 @@ def run_report(
 	elif clean_type == "app_usage":
 		result = _report_app_usage()
 	elif clean_type == "workflow_approvals":
-		result = _report_workflow_approvals(from_date, to_date)
+		result = _report_workflow_approvals(from_date, to_date, status_filter=(status or "").strip() or None)
 	else:
 		result = _report_subscription_storage()
 

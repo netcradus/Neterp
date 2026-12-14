@@ -2,6 +2,7 @@
 
 import frappe
 
+from netryx.tenant_api.audit import AUDIT_SUBJECT_PREFIX, parse_audit_comment
 from netryx.tenant_api.guards import PROFILE_DOCTYPE, list_tenant_user_names, require_tenant_admin
 
 
@@ -9,22 +10,81 @@ from netryx.tenant_api.guards import PROFILE_DOCTYPE, list_tenant_user_names, re
 def get_activity_logs(
 	category: str | None = None,
 	user_filter: str | None = None,
+	search: str | None = None,
 	limit: int = 40,
 	offset: int = 0,
 ) -> dict:
-	"""Return aggregated, tenant-scoped audit trail events across auth, users, workflows, and settings."""
+	"""Return aggregated, tenant-scoped audit trail events across admin actions, workflows, auth, and users."""
 	require_tenant_admin()
 
 	clean_limit = max(1, min(int(limit or 40), 100))
 	clean_offset = max(0, int(offset or 0))
 	clean_category = (category or "All").strip()
 	clean_user = (user_filter or "").strip()
+	clean_search = (search or "").strip().lower()
 
 	tenant_users = list_tenant_user_names(enabled_only=False)
 	tenant_user_set = set(tenant_users)
 	events: list[dict] = []
 
-	# 1. Frappe Activity Log (guard for log DB / virtual backends on Frappe 17).
+	# 1. Immutable Netryx Admin Audit trail stored in Comment.
+	if frappe.db.table_exists("Comment"):
+		comments = frappe.get_all(
+			"Comment",
+			filters={"subject": ["like", f"{AUDIT_SUBJECT_PREFIX}%"]},
+			fields=["name", "subject", "content", "comment_email", "owner", "creation"],
+			order_by="creation desc",
+			limit=100,
+		)
+		for row in comments:
+			ev = parse_audit_comment(row)
+			if clean_user and ev["actor"] != clean_user:
+				continue
+			events.append(ev)
+
+	# 2. Netryx Workflow Engine Approval Log.
+	if clean_category in ("All", "Workflows") and frappe.db.table_exists("Netryx Approval Log"):
+		wf_filters: dict = {}
+		if clean_user and clean_user in tenant_user_set:
+			wf_filters["actor"] = clean_user
+		logs = frappe.get_all(
+			"Netryx Approval Log",
+			filters=wf_filters,
+			fields=[
+				"name",
+				"action",
+				"actor",
+				"workflow_name",
+				"reference_doctype",
+				"reference_name",
+				"stage_name",
+				"previous_status",
+				"new_status",
+				"comments",
+				"creation",
+			],
+			order_by="creation desc",
+			limit=60,
+		)
+		for row in logs:
+			actor = row.actor if row.actor in tenant_user_set else (row.actor or "Workflow Engine")
+			ref = f"{row.reference_doctype} {row.reference_name}".strip() if row.reference_name else (row.workflow_name or "Workflow")
+			detail_parts = [ref]
+			if row.stage_name:
+				detail_parts.append(f"Stage: {row.stage_name}")
+			if row.comments:
+				detail_parts.append(row.comments)
+			events.append({
+				"id": f"wflog-{row.name}",
+				"timestamp": str(row.creation),
+				"category": "Workflows",
+				"actor": actor,
+				"action": row.action or "Workflow Event",
+				"details": " · ".join(detail_parts),
+				"status": row.new_status or row.action or "Recorded",
+			})
+
+	# 3. Frappe Activity Log (guard for virtual/log backends on Frappe 17).
 	if tenant_users and clean_category in ("All", "Authentication", "Activity"):
 		try:
 			if frappe.db.exists("DocType", "Activity Log"):
@@ -36,7 +96,7 @@ def get_activity_logs(
 					filters=act_filters,
 					fields=["name", "subject", "operation", "user", "status", "creation"],
 					order_by="creation desc",
-					limit_page_length=40,
+					limit=40,
 				)
 				for r in rows:
 					op = (r.operation or "Activity").strip()
@@ -53,7 +113,7 @@ def get_activity_logs(
 		except Exception:
 			pass
 
-	# 2. Tenant User Directory audit trail.
+	# 4. Tenant User Directory snapshot when no explicit audit entry exists.
 	if tenant_users and clean_category in ("All", "Users"):
 		user_filters: dict = {"name": ["in", tenant_users]}
 		if clean_user and clean_user in tenant_user_set:
@@ -63,7 +123,7 @@ def get_activity_logs(
 			filters=user_filters,
 			fields=["name", "full_name", "email", "enabled", "modified", "modified_by"],
 			order_by="modified desc",
-			limit_page_length=30,
+			limit=30,
 		)
 		for u in users:
 			actor = u.modified_by if u.modified_by in tenant_user_set else (u.email or u.name)
@@ -77,39 +137,7 @@ def get_activity_logs(
 				"status": "Active" if u.enabled else "Inactive",
 			})
 
-	# 3. Workflow Action audit trail (open/completed/cancelled).
-	if clean_category in ("All", "Workflows") and frappe.db.table_exists("Workflow Action"):
-		wf_filters: dict = {}
-		if clean_user and clean_user in tenant_user_set:
-			wf_filters["user"] = clean_user
-		actions = frappe.get_all(
-			"Workflow Action",
-			filters=wf_filters,
-			fields=[
-				"name",
-				"reference_doctype",
-				"reference_name",
-				"workflow_state",
-				"status",
-				"user",
-				"modified",
-			],
-			order_by="modified desc",
-			limit_page_length=30,
-		)
-		for a in actions:
-			actor = a.user if a.user in tenant_user_set else "Workflow Engine"
-			events.append({
-				"id": f"wf-{a.name}",
-				"timestamp": str(a.modified),
-				"category": "Workflows",
-				"actor": actor,
-				"action": f"Approval {a.status}",
-				"details": f"{a.reference_doctype} {a.reference_name} — State: {a.workflow_state}",
-				"status": a.status or "Open",
-			})
-
-	# 4. Tenant Profile / Settings / Branding updates.
+	# 5. Tenant Profile snapshot fallback.
 	if clean_category in ("All", "Settings") and frappe.db.exists("DocType", PROFILE_DOCTYPE):
 		profile = frappe.get_single(PROFILE_DOCTYPE)
 		actor = profile.modified_by if profile.modified_by in tenant_user_set else "Tenant Admin"
@@ -119,13 +147,22 @@ def get_activity_logs(
 				"timestamp": str(profile.modified),
 				"category": "Settings",
 				"actor": actor,
-				"action": "Profile / Branding Updated",
+				"action": "Profile / Branding Saved",
 				"details": f"Workspace identity: {profile.get('business_name') or 'Netryx Workspace'}",
 				"status": "Saved",
 			})
 
 	if clean_category != "All":
 		events = [e for e in events if e["category"] == clean_category]
+	if clean_search:
+		events = [
+			e
+			for e in events
+			if clean_search in (e.get("action") or "").lower()
+			or clean_search in (e.get("details") or "").lower()
+			or clean_search in (e.get("actor") or "").lower()
+			or clean_search in (e.get("category") or "").lower()
+		]
 
 	events.sort(key=lambda item: item["timestamp"], reverse=True)
 	total = len(events)
@@ -134,6 +171,17 @@ def get_activity_logs(
 	return {
 		"events": paged,
 		"total": total,
-		"categories": ["All", "Authentication", "Users", "Workflows", "Settings", "Activity"],
+		"categories": [
+			"All",
+			"Users",
+			"Roles",
+			"Applications",
+			"Workflows",
+			"Settings",
+			"Branding",
+			"Notifications",
+			"Authentication",
+			"Activity",
+		],
 		"users": sorted(tenant_users),
 	}

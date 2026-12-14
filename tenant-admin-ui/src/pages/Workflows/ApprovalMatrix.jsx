@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { EmptyState } from '../../components/EmptyState'
 import { Icon } from '../../components/Icons'
 import { StatusBadge } from '../../components/StatusBadge'
@@ -32,6 +33,8 @@ export function ApprovalMatrix({ notify, onChanged }) {
   const [loadedFor, setLoadedFor] = useState('')
   const [usage, setUsage] = useState([])
   const [error, setError] = useState('')
+  const [discardTarget, setDiscardTarget] = useState('')
+  const [removeRuleIndex, setRemoveRuleIndex] = useState(null)
 
   const docType = selectedDocType || options?.document_types?.[0]?.name || ''
   const loadingRules = Boolean(docType) && loadedFor !== docType
@@ -80,6 +83,21 @@ export function ApprovalMatrix({ notify, onChanged }) {
     ])
 
   const save = async () => {
+    const problems = []
+    rules.forEach((r, idx) => {
+      if (!String(r.rule_name || '').trim()) problems.push(`Rule ${idx + 1}: enter a rule name.`)
+      if (!r.basis_field) problems.push(`Rule ${idx + 1}: select a compared numeric field.`)
+      ;(r.stages || []).forEach((s, si) => {
+        if (!String(s.stage_name || '').trim()) problems.push(`Rule ${idx + 1}, stage ${si + 1}: stage name is required.`)
+        if (!s.approver_role && !s.approver_user)
+          problems.push(`Rule ${idx + 1}, stage ${si + 1}: select an approver role or user.`)
+      })
+    })
+    if (problems.length) {
+      setError(problems[0])
+      notify(problems[0], 'error')
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -116,8 +134,12 @@ export function ApprovalMatrix({ notify, onChanged }) {
             className="nx-select"
             value={docType}
             onChange={(e) => {
-              if (dirty && !window.confirm('Discard unsaved matrix changes?')) return
-              setDocType(e.target.value)
+              const nextDt = e.target.value
+              if (dirty) {
+                setDiscardTarget(nextDt)
+                return
+              }
+              setDocType(nextDt)
             }}
             aria-label="Document type"
           >
@@ -187,7 +209,11 @@ export function ApprovalMatrix({ notify, onChanged }) {
                     <input type="checkbox" checked={Boolean(r.enabled)} onChange={(e) => setRule(ri, 'enabled', e.target.checked ? 1 : 0)} />
                     <span>Enabled</span>
                   </label>
-                  <button type="button" className="nx-btn nx-btn-sm nx-btn-danger" onClick={() => update((rs) => rs.filter((_, i) => i !== ri))}>
+                  <button
+                    type="button"
+                    className="nx-btn nx-btn-sm nx-btn-danger"
+                    onClick={() => setRemoveRuleIndex(ri)}
+                  >
                     Remove
                   </button>
                 </div>
@@ -292,6 +318,33 @@ export function ApprovalMatrix({ notify, onChanged }) {
           ) : null}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(discardTarget)}
+        title="Discard unsaved matrix changes"
+        message={`Switching to ${discardTarget} will discard unsaved changes for ${docType}.`}
+        confirmLabel="Discard & Switch"
+        danger
+        onConfirm={async () => {
+          setDocType(discardTarget)
+          setDiscardTarget('')
+        }}
+        onClose={() => setDiscardTarget('')}
+      />
+
+      <ConfirmDialog
+        open={removeRuleIndex !== null}
+        title="Remove matrix rule"
+        message={`Remove "${rules[removeRuleIndex]?.rule_name || `Rule ${(removeRuleIndex ?? 0) + 1}`}" from the matrix draft? Click Save Matrix afterward to persist.`}
+        confirmLabel="Remove Rule"
+        danger
+        onConfirm={async () => {
+          const target = removeRuleIndex
+          update((rs) => rs.filter((_, i) => i !== target))
+          setRemoveRuleIndex(null)
+        }}
+        onClose={() => setRemoveRuleIndex(null)}
+      />
     </section>
   )
 }

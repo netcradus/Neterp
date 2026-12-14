@@ -5,6 +5,7 @@ from frappe import _
 from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
 from frappe.permissions import get_all_perms, setup_custom_perms, update_permission_property
 
+from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.guards import (
 	PROTECTED_PLATFORM_ROLES,
 	ROLE_TENANT_ADMIN,
@@ -177,6 +178,7 @@ def create_role(
 		"disabled": 0,
 	})
 	doc.insert(ignore_permissions=True)
+	record_admin_audit("Roles", "Role Created", f"Created custom tenant role '{doc.name}'", target=doc.name)
 	frappe.db.commit()
 
 	return {
@@ -192,6 +194,58 @@ def create_role(
 
 
 @frappe.whitelist(methods=["POST"])
+def update_role(
+	role: str,
+	new_role_name: str | None = None,
+	desk_access: int = 1,
+	two_factor_auth: int = 0,
+) -> dict:
+	"""Edit a tenant-created custom role's name or access flags (system tenant roles stay locked)."""
+	require_tenant_admin()
+	clean_role = _assert_tenant_manageable_role(role, allow_system_roles=False)
+
+	target_name = clean_role
+	if new_role_name is not None:
+		proposed = " ".join(new_role_name.strip().split())
+		if len(proposed) < 2 or len(proposed) > 60:
+			frappe.throw(_("Role name must be between 2 and 60 characters."))
+		lowered = proposed.lower()
+		forbidden_terms = ("administrator", "system manager", "super admin", "script manager", "workspace manager")
+		if any(term in lowered for term in forbidden_terms) or proposed in PROTECTED_PLATFORM_ROLES:
+			frappe.throw(_("This role name is reserved for platform administration."), frappe.PermissionError)
+		if proposed != clean_role:
+			if frappe.db.exists("Role", proposed):
+				frappe.throw(_("A role named '{0}' already exists.").format(proposed))
+			from frappe.model.rename_doc import rename_doc
+
+			rename_doc("Role", clean_role, proposed, force=True, ignore_permissions=True)
+			target_name = proposed
+
+	doc = frappe.get_doc("Role", target_name)
+	doc.home_page = "/tenant"
+	doc.desk_access = 1 if int(desk_access) else 0
+	doc.two_factor_auth = 1 if int(two_factor_auth) else 0
+	doc.save(ignore_permissions=True)
+	record_admin_audit(
+		"Roles",
+		"Role Updated",
+		f"Updated tenant role '{doc.name}'" + (f" (renamed from '{clean_role}')" if target_name != clean_role else ""),
+		target=doc.name,
+	)
+	frappe.db.commit()
+
+	return {
+		"name": doc.name,
+		"role_name": doc.role_name or doc.name,
+		"is_system": False,
+		"is_editable_permissions": True,
+		"disabled": int(doc.disabled or 0),
+		"desk_access": int(doc.desk_access or 0),
+		"two_factor_auth": int(doc.two_factor_auth or 0),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
 def toggle_role_status(role: str, disabled: int) -> dict:
 	"""Enable or disable a tenant-created custom role."""
 	require_tenant_admin()
@@ -200,6 +254,12 @@ def toggle_role_status(role: str, disabled: int) -> dict:
 	doc = frappe.get_doc("Role", clean_role)
 	doc.disabled = 1 if int(disabled) else 0
 	doc.save(ignore_permissions=True)
+	record_admin_audit(
+		"Roles",
+		"Role Disabled" if doc.disabled else "Role Enabled",
+		f"{'Disabled' if doc.disabled else 'Enabled'} custom role '{doc.name}'",
+		target=doc.name,
+	)
 	frappe.db.commit()
 	return {"name": doc.name, "disabled": int(doc.disabled or 0)}
 
@@ -293,6 +353,12 @@ def update_role_permission(role: str, doctype: str, ptype: str, value: int) -> d
 			validate=True,
 		)
 	frappe.clear_cache(doctype=clean_doctype)
+	record_admin_audit(
+		"Roles",
+		"Permission Updated",
+		f"Set {clean_ptype}={flag} on {clean_doctype} for role '{clean_role}'",
+		target=clean_role,
+	)
 	frappe.db.commit()
 
 	return {

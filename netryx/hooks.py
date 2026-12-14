@@ -221,7 +221,11 @@ doc_events = {
 		"before_submit": "netryx.workflow_engine.engine.on_document_before_submit",
 		"on_cancel": "netryx.workflow_engine.engine.on_document_cancel",
 		"on_trash": "netryx.workflow_engine.engine.on_document_trash",
-	}
+	},
+	"Comment": {
+		"before_save": "netryx.tenant_api.audit.protect_audit_comment",
+		"on_trash": "netryx.tenant_api.audit.protect_audit_comment",
+	},
 }
 
 # Scheduled Tasks

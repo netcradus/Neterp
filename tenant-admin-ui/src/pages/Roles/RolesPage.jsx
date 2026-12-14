@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { EmptyState } from '../../components/EmptyState'
 import { Icon } from '../../components/Icons'
 import { Modal } from '../../components/Modal'
@@ -41,45 +42,75 @@ export function RolesPage({ notify }) {
 
   const [updatingKey, setUpdatingKey] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
+  const [editingRole, setEditingRole] = useState(null)
   const [newRoleName, setNewRoleName] = useState('')
   const [deskAccess, setDeskAccess] = useState(true)
   const [twoFactorAuth, setTwoFactorAuth] = useState(false)
-  const [creating, setCreating] = useState(false)
+  const [savingRole, setSavingRole] = useState(false)
+  const [confirmToggleRole, setConfirmToggleRole] = useState(null)
 
   const matrixData = matrixQuery.data
 
-  const handleCreateRole = async (e) => {
+  const openCreateModal = () => {
+    setEditingRole(null)
+    setNewRoleName('')
+    setDeskAccess(true)
+    setTwoFactorAuth(false)
+    setModalOpen(true)
+  }
+
+  const openEditModal = (r) => {
+    setEditingRole(r)
+    setNewRoleName(r.role_name || r.name)
+    setDeskAccess(Boolean(r.desk_access))
+    setTwoFactorAuth(Boolean(r.two_factor_auth))
+    setModalOpen(true)
+  }
+
+  const handleSaveRole = async (e) => {
     e.preventDefault()
-    setCreating(true)
+    setSavingRole(true)
     try {
-      const created = await apiPost('netryx.tenant_api.roles.create_role', {
-        role_name: newRoleName,
-        desk_access: deskAccess ? 1 : 0,
-        two_factor_auth: twoFactorAuth ? 1 : 0,
-      })
-      notify(`Role "${created.name}" created.`, 'success')
-      setNewRoleName('')
-      setModalOpen(false)
-      reload()
-      setSelectedRole(created.name)
+      if (editingRole) {
+        const updated = await apiPost('netryx.tenant_api.roles.update_role', {
+          role: editingRole.name,
+          new_role_name: newRoleName,
+          desk_access: deskAccess ? 1 : 0,
+          two_factor_auth: twoFactorAuth ? 1 : 0,
+        })
+        notify(`Role "${updated.name}" updated.`, 'success')
+        setModalOpen(false)
+        reload()
+        setSelectedRole(updated.name)
+      } else {
+        const created = await apiPost('netryx.tenant_api.roles.create_role', {
+          role_name: newRoleName,
+          desk_access: deskAccess ? 1 : 0,
+          two_factor_auth: twoFactorAuth ? 1 : 0,
+        })
+        notify(`Role "${created.name}" created.`, 'success')
+        setModalOpen(false)
+        reload()
+        setSelectedRole(created.name)
+      }
     } catch (err) {
-      notify(err.message || 'Unable to create role.', 'error')
+      notify(err.message || 'Unable to save role.', 'error')
     } finally {
-      setCreating(false)
+      setSavingRole(false)
     }
   }
 
-  const handleToggleRole = async (roleItem) => {
-    try {
-      await apiPost('netryx.tenant_api.roles.toggle_role_status', {
-        role: roleItem.name,
-        disabled: roleItem.disabled ? 0 : 1,
-      })
-      notify(`${roleItem.name} ${roleItem.disabled ? 'enabled' : 'disabled'}.`, 'success')
-      reload()
-    } catch (err) {
-      notify(err.message || 'Unable to update role status.', 'error')
-    }
+  const handleConfirmToggleRole = async () => {
+    if (!confirmToggleRole) return
+    await apiPost('netryx.tenant_api.roles.toggle_role_status', {
+      role: confirmToggleRole.name,
+      disabled: confirmToggleRole.disabled ? 0 : 1,
+    })
+    notify(
+      `${confirmToggleRole.name} ${confirmToggleRole.disabled ? 'enabled' : 'disabled'}.`,
+      'success',
+    )
+    reload()
   }
 
   const handleTogglePerm = async (doctype, ptype, currentValue) => {
@@ -150,7 +181,7 @@ export function RolesPage({ notify }) {
           <button
             type="button"
             className="nx-btn nx-btn-primary"
-            onClick={() => setModalOpen(true)}
+            onClick={openCreateModal}
           >
             <Icon name="plus" size={16} />
             Create Tenant Role
@@ -202,16 +233,28 @@ export function RolesPage({ notify }) {
                     <div className="nx-row-actions">
                       <StatusBadge status={r.disabled ? 'Inactive' : 'Active'} />
                       {!r.is_system ? (
-                        <button
-                          type="button"
-                          className="nx-btn nx-btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleToggleRole(r)
-                          }}
-                        >
-                          {r.disabled ? 'Enable' : 'Disable'}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="nx-btn nx-btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              openEditModal(r)
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className={`nx-btn nx-btn-sm${r.disabled ? '' : ' nx-btn-danger'}`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setConfirmToggleRole(r)
+                            }}
+                          >
+                            {r.disabled ? 'Enable' : 'Disable'}
+                          </button>
+                        </>
                       ) : null}
                     </div>
                   </div>
@@ -287,10 +330,10 @@ export function RolesPage({ notify }) {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Create Tenant Role"
+        title={editingRole ? `Edit Role: ${editingRole.name}` : 'Create Tenant Role'}
         subtitle="Custom roles are automatically scoped to this tenant workspace (/tenant)."
       >
-        <form onSubmit={handleCreateRole} className="nx-form">
+        <form onSubmit={handleSaveRole} className="nx-form">
           <label className="nx-field">
             <span>Role Name *</span>
             <input
@@ -323,12 +366,26 @@ export function RolesPage({ notify }) {
             <button type="button" className="nx-btn" onClick={() => setModalOpen(false)}>
               Cancel
             </button>
-            <button type="submit" className="nx-btn nx-btn-primary" disabled={creating}>
-              {creating ? 'Creating...' : 'Create Role'}
+            <button type="submit" className="nx-btn nx-btn-primary" disabled={savingRole}>
+              {savingRole ? 'Saving...' : editingRole ? 'Save Changes' : 'Create Role'}
             </button>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirmToggleRole)}
+        title={confirmToggleRole?.disabled ? 'Enable custom role' : 'Disable custom role'}
+        message={
+          confirmToggleRole?.disabled
+            ? `Re-enable role "${confirmToggleRole.name}" for tenant assignment.`
+            : `Disabling "${confirmToggleRole?.name}" prevents assigning it to new users.`
+        }
+        confirmLabel={confirmToggleRole?.disabled ? 'Enable' : 'Disable'}
+        danger={!confirmToggleRole?.disabled}
+        onConfirm={handleConfirmToggleRole}
+        onClose={() => setConfirmToggleRole(null)}
+      />
     </div>
   )
 }

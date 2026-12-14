@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import validate_email_address
 
+from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.guards import (
 	ASSIGNABLE_TENANT_ROLES,
 	MODULE_ACCESS_DOCTYPE,
@@ -286,6 +287,12 @@ def create_user(
 
 		entitlement = get_entitlement_snapshot()
 		synced_modules = _sync_user_modules(user_doc.name, modules, entitlement["modules"])
+		record_admin_audit(
+			"Users",
+			"User Created",
+			f"Created user {user_doc.email} with role {assigned_role}",
+			target=user_doc.name,
+		)
 		frappe.db.commit()
 
 		return {
@@ -349,6 +356,12 @@ def update_user(
 		entitlement = get_entitlement_snapshot()
 		synced_modules = _sync_user_modules(doc.name, modules, entitlement["modules"])
 
+	record_admin_audit(
+		"Users",
+		"User Updated",
+		f"Updated user {doc.email or doc.name}",
+		target=doc.name,
+	)
 	frappe.db.commit()
 
 	return {
@@ -377,6 +390,12 @@ def set_user_status(user: str, enabled: int) -> dict:
 
 	doc.enabled = enabled_flag
 	doc.save(ignore_permissions=True)
+	record_admin_audit(
+		"Users",
+		"User Activated" if enabled_flag else "User Deactivated",
+		f"{'Activated' if enabled_flag else 'Deactivated'} user {doc.email or doc.name}",
+		target=doc.name,
+	)
 	frappe.db.commit()
 
 	return {
@@ -455,6 +474,12 @@ def add_user_permission(user: str, allow: str, for_value: str) -> dict:
 		"apply_to_all_doctypes": 1,
 	})
 	doc.insert(ignore_permissions=True)
+	record_admin_audit(
+		"Users",
+		"User Permission Added",
+		f"Scoped {user} on {clean_allow}: {clean_value}",
+		target=user,
+	)
 	frappe.db.commit()
 	return {"name": doc.name, "user": user, "allow": clean_allow, "for_value": clean_value}
 
@@ -473,5 +498,11 @@ def remove_user_permission(name: str) -> dict:
 		frappe.throw(_("This permission belongs to the platform and cannot be removed here."), frappe.PermissionError)
 
 	frappe.delete_doc("User Permission", clean_name, ignore_permissions=True)
+	record_admin_audit(
+		"Users",
+		"User Permission Removed",
+		f"Removed scope {perm_doc.allow}: {perm_doc.for_value} for {perm_doc.user}",
+		target=perm_doc.user,
+	)
 	frappe.db.commit()
 	return {"deleted": clean_name}

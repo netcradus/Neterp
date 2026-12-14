@@ -7,6 +7,7 @@ from frappe import _
 from frappe.defaults import get_defaults_for, set_default
 
 from netryx.tenant_admin.constants import MODULES as MODULE_METADATA
+from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.guards import (
 	ALL_MODULES,
 	MODULE_ACCESS_DOCTYPE,
@@ -133,6 +134,12 @@ def update_app_preferences(module: str, workspace_enabled: int = 1, pinned: int 
 		"pinned": bool(int(pinned)) if enabled_flag else False,
 	}
 	_save_app_prefs(prefs)
+	record_admin_audit(
+		"Applications",
+		"App Preferences Updated",
+		f"Updated {clean_mod} (visible={enabled_flag}, pinned={bool(int(pinned)) if enabled_flag else False})",
+		target=clean_mod,
+	)
 	frappe.db.commit()
 
 	return _build_apps_payload()
@@ -170,6 +177,12 @@ def assign_app_users(module: str, users: list[str] | str) -> dict:
 				"module": clean_mod,
 				"enabled": 1,
 			}).insert(ignore_permissions=True)
+		record_admin_audit(
+			"Applications",
+			"App Access Updated",
+			f"Assigned {len(chosen_users)} active user(s) to {clean_mod}",
+			target=clean_mod,
+		)
 		frappe.db.commit()
 
 	return _build_apps_payload()

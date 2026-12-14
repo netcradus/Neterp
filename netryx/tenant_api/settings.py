@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import validate_email_address
 from frappe.utils.momentjs import get_all_timezones
 
+from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.guards import PROFILE_DOCTYPE, require_tenant_admin
 
 ALLOWED_DATE_FORMATS = (
@@ -147,5 +148,10 @@ def save_settings(profile: dict, config: dict | None = None) -> dict:
 			sys_doc.time_format = tf
 		sys_doc.save(ignore_permissions=True)
 
+	record_admin_audit(
+		"Settings",
+		"Settings Updated",
+		f"Updated tenant settings for '{doc.business_name}'",
+	)
 	frappe.db.commit()
 	return get_settings()
