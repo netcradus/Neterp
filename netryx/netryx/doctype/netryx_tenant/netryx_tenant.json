@@ -1,0 +1,153 @@
+{
+ "doctype": "DocType",
+ "name": "Netryx Tenant",
+ "module": "Netryx",
+ "autoname": "format:TEN-{#####}",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "field_order": [
+  "tenant_name",
+  "subdomain",
+  "customer",
+  "administrator",
+  "admin_name",
+  "admin_email",
+  "plan",
+  "subscription",
+  "user_limit",
+  "active_users",
+  "storage_limit_gb",
+  "used_storage_gb",
+  "expiry_date",
+  "status",
+  "sectors",
+  "company_logo",
+  "favicon"
+ ],
+ "fields": [
+  {
+   "fieldname": "tenant_name",
+   "label": "Tenant Name",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "subdomain",
+   "label": "Subdomain",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "customer",
+   "label": "ERPNext Customer",
+   "fieldtype": "Link",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "administrator",
+   "label": "Tenant Administrator",
+   "fieldtype": "Link",
+   "options": "User"
+  },
+  {
+   "fieldname": "admin_name",
+   "label": "Administrator Name",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "admin_email",
+   "label": "Administrator Email",
+   "fieldtype": "Data",
+   "options": "Email",
+   "reqd": 1
+  },
+  {
+   "fieldname": "plan",
+   "label": "Netryx Plan",
+   "fieldtype": "Link",
+   "options": "Netryx Plan",
+   "reqd": 1
+  },
+  {
+   "fieldname": "subscription",
+   "label": "ERPNext Subscription",
+   "fieldtype": "Link",
+   "options": "Subscription"
+  },
+  {
+   "fieldname": "user_limit",
+   "label": "User Limit",
+   "fieldtype": "Int",
+   "default": "3",
+   "reqd": 1
+  },
+  {
+   "fieldname": "active_users",
+   "label": "Active Users",
+   "fieldtype": "Int",
+   "default": "0",
+   "reqd": 1
+  },
+  {
+   "fieldname": "storage_limit_gb",
+   "label": "Storage Limit (GB)",
+   "fieldtype": "Float",
+   "default": "2",
+   "reqd": 1
+  },
+  {
+   "fieldname": "used_storage_gb",
+   "label": "Used Storage (GB)",
+   "fieldtype": "Float",
+   "default": "0",
+   "reqd": 1
+  },
+  {
+   "fieldname": "expiry_date",
+   "label": "Expiry Date",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "options": "Pending\nActive\nSuspended\nExpired",
+   "default": "Pending",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sectors",
+   "label": "Sectors",
+   "fieldtype": "Table",
+   "options": "Netryx Tenant Sector"
+  },
+  {
+   "fieldname": "company_logo",
+   "label": "Company Logo",
+   "fieldtype": "Attach Image"
+  },
+  {
+   "fieldname": "favicon",
+   "label": "Favicon",
+   "fieldtype": "Attach Image"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}
