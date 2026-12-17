@@ -1,66 +1,53 @@
 import frappe
+
+from netryx.tenant_api.guards import (
+    MODULE_ACCESS_DOCTYPE,
+    ROLE_TENANT_STAFF,
+    assert_manageable_tenant_user,
+    get_entitlement_snapshot,
+    require_authenticated_tenant_user,
+    require_tenant_admin,
+)
 from frappe.utils import getdate, today
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_staff(first_name, email, password, modules=None):
+    """Create tenant staff using tenant role and entitlement enforcement."""
+    require_tenant_admin()
+    parsed_modules = frappe.parse_json(modules) if isinstance(modules, str) else modules
 
-    if not frappe.session.user or frappe.session.user == "Guest":
-        frappe.throw("Login required")
+    from netryx.tenant_api.users import create_user
 
-    if frappe.db.exists("User", email):
-        frappe.throw("User already exists")
-
-    user = frappe.get_doc({
-        "doctype": "User",
-        "email": email,
-        "first_name": first_name,
-        "enabled": 1,
-        "send_welcome_email": 0
-    })
-
-    user.new_password = password
-
-    user.append("roles", {
-        "role": "Staff"
-    })
-
-    user.insert(ignore_permissions=True)
-
-    if isinstance(modules, str):
-        modules = frappe.parse_json(modules)
-
-    for module in modules or []:
-
-        frappe.get_doc({
-            "doctype": "Netryx User Module Access",
-            "user": user.name,
-            "module": module,
-            "enabled": 1
-        }).insert(ignore_permissions=True)
-
-    return {
-        "success": True,
-        "user": user.name
-    }
-
-
-@frappe.whitelist()
-def get_user_modules(user=None):
-
-    user = user or frappe.session.user
-
-    records = frappe.get_all(
-        "Netryx User Module Access",
-        filters={
-            "user": user,
-            "enabled": 1
-        },
-        fields=["module"]
+    created = create_user(
+        first_name=first_name,
+        email=email,
+        password=password,
+        role=ROLE_TENANT_STAFF,
+        modules=parsed_modules,
     )
+    return {"success": True, "user": created["name"]}
+@frappe.whitelist(methods=["GET"])
+def get_user_modules(user=None):
+    """Return enabled modules within the tenant's plan entitlement."""
+    ctx = require_authenticated_tenant_user()
+    target_user = (user or ctx["user"]).strip()
 
-    return [r.module for r in records]
+    if target_user != ctx["user"]:
+        require_tenant_admin()
+        assert_manageable_tenant_user(target_user)
 
+    if not frappe.db.table_exists(MODULE_ACCESS_DOCTYPE):
+        return []
+
+    allowed = set(get_entitlement_snapshot()["modules"])
+    records = frappe.get_all(
+        MODULE_ACCESS_DOCTYPE,
+        filters={"user": target_user, "enabled": 1},
+        pluck="module",
+        order_by="module asc",
+    )
+    return [module for module in records if module in allowed]
 # NETRYX_PROFILE_SECURITY_APIS
 
 from frappe.utils import getdate, today

@@ -1,0 +1,138 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 12:00:00.000000",
+ "description": "Plan and limits of this tenant. Written by the central Netryx platform (Super Admin). Read-only for the Tenant Admin.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "plan_section",
+  "tenant_id",
+  "plan",
+  "status",
+  "column_break_plan",
+  "start_date",
+  "expiry_date",
+  "limits_section",
+  "user_limit",
+  "column_break_limits",
+  "storage_limit_gb",
+  "modules_section",
+  "modules",
+  "sync_section",
+  "last_synced_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "plan_section",
+   "fieldtype": "Section Break",
+   "label": "Plan"
+  },
+  {
+   "fieldname": "tenant_id",
+   "fieldtype": "Data",
+   "label": "Tenant ID",
+   "length": 140,
+   "read_only": 0
+  },
+  {
+   "fieldname": "plan",
+   "fieldtype": "Data",
+   "label": "Plan",
+   "length": 140
+  },
+  {
+   "default": "Not Configured",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Not Configured\nActive\nSuspended\nExpired"
+  },
+  {
+   "fieldname": "column_break_plan",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Start Date"
+  },
+  {
+   "fieldname": "expiry_date",
+   "fieldtype": "Date",
+   "label": "Expiry Date"
+  },
+  {
+   "fieldname": "limits_section",
+   "fieldtype": "Section Break",
+   "label": "Limits"
+  },
+  {
+   "description": "0 means no limit has been set.",
+   "fieldname": "user_limit",
+   "fieldtype": "Int",
+   "label": "User Limit"
+  },
+  {
+   "fieldname": "column_break_limits",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "0 means no limit has been set.",
+   "fieldname": "storage_limit_gb",
+   "fieldtype": "Float",
+   "label": "Storage Limit (GB)"
+  },
+  {
+   "fieldname": "modules_section",
+   "fieldtype": "Section Break",
+   "label": "Modules"
+  },
+  {
+   "description": "Leave empty to allow every module.",
+   "fieldname": "modules",
+   "fieldtype": "Table",
+   "label": "Included Modules",
+   "options": "Netryx Entitled Module"
+  },
+  {
+   "fieldname": "sync_section",
+   "fieldtype": "Section Break",
+   "label": "Sync"
+  },
+  {
+   "fieldname": "last_synced_at",
+   "fieldtype": "Datetime",
+   "label": "Last Synced At",
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Tenant Entitlement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  },
+  {
+   "read": 1,
+   "role": "Netryx Tenant Admin",
+   "write": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

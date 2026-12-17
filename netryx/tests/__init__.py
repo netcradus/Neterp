@@ -1,0 +1,1 @@
+# Netryx automated tests package.

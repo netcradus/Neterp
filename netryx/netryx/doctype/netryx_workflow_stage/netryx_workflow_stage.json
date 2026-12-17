@@ -1,0 +1,99 @@
+{
+ "actions": [],
+ "creation": "2026-12-14 09:00:00.000000",
+ "description": "One approval stage of a Netryx workflow definition or approval matrix rule.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "sequence",
+  "stage_name",
+  "approver_role",
+  "approver_user",
+  "min_approvals",
+  "allowed_actions",
+  "sla_hours",
+  "escalation_role",
+  "escalation_user"
+ ],
+ "fields": [
+  {
+   "fieldname": "sequence",
+   "fieldtype": "Int",
+   "label": "Sequence",
+   "in_list_view": 1,
+   "reqd": 1,
+   "default": "1",
+   "columns": 1
+  },
+  {
+   "fieldname": "stage_name",
+   "fieldtype": "Data",
+   "label": "Stage Name",
+   "in_list_view": 1,
+   "reqd": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "approver_role",
+   "fieldtype": "Link",
+   "label": "Approver Role",
+   "options": "Role",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Tenant role that may act on this stage."
+  },
+  {
+   "fieldname": "approver_user",
+   "fieldtype": "Link",
+   "label": "Specific Approver",
+   "options": "User",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "min_approvals",
+   "fieldtype": "Int",
+   "label": "Minimum Approvals",
+   "default": "1",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "allowed_actions",
+   "fieldtype": "Small Text",
+   "label": "Allowed Actions",
+   "default": "Approve\nReject\nRequest Changes\nDelegate"
+  },
+  {
+   "fieldname": "sla_hours",
+   "fieldtype": "Int",
+   "label": "SLA (Hours)",
+   "default": "0"
+  },
+  {
+   "fieldname": "escalation_role",
+   "fieldtype": "Link",
+   "label": "Escalation Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "escalation_user",
+   "fieldtype": "Link",
+   "label": "Escalation User",
+   "options": "User"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-14 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Workflow Stage",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

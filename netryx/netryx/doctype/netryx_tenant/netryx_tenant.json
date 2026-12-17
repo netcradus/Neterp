@@ -18,6 +18,7 @@
   "active_users",
   "storage_limit_gb",
   "used_storage_gb",
+  "start_date",
   "expiry_date",
   "status",
   "sectors",
@@ -102,6 +103,12 @@
    "label": "Used Storage (GB)",
    "fieldtype": "Float",
    "default": "0",
+   "reqd": 1
+  },
+  {
+   "fieldname": "start_date",
+   "label": "Start Date",
+   "fieldtype": "Date",
    "reqd": 1
   },
   {

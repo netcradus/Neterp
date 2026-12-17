@@ -1,0 +1,202 @@
+{
+ "actions": [],
+ "autoname": "format:APT-{YYYY}-{######}",
+ "creation": "2026-12-14 09:00:00.000000",
+ "description": "An approval assignment for one user at one stage of an approval request.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "approval_request",
+  "reference_doctype",
+  "reference_name",
+  "workflow_name",
+  "stage_number",
+  "stage_name",
+  "column_break_task",
+  "assigned_to",
+  "assigned_role",
+  "status",
+  "allowed_actions",
+  "due_on",
+  "section_trace",
+  "delegated_from",
+  "is_escalation",
+  "escalated_from_task",
+  "escalation_raised",
+  "last_reminder_on",
+  "acted_by",
+  "acted_on",
+  "comments"
+ ],
+ "fields": [
+  {
+   "fieldname": "approval_request",
+   "fieldtype": "Link",
+   "label": "Approval Request",
+   "options": "Netryx Approval Request",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Reference Doctype",
+   "options": "DocType",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference Name",
+   "options": "reference_doctype"
+  },
+  {
+   "fieldname": "workflow_name",
+   "fieldtype": "Data",
+   "label": "Workflow Name"
+  },
+  {
+   "fieldname": "stage_number",
+   "fieldtype": "Int",
+   "label": "Stage Number"
+  },
+  {
+   "fieldname": "stage_name",
+   "fieldtype": "Data",
+   "label": "Stage Name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_task",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "assigned_to",
+   "fieldtype": "Link",
+   "label": "Assigned To",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "assigned_role",
+   "fieldtype": "Link",
+   "label": "Assigned Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Open\nApproved\nRejected\nChanges Requested\nDelegated\nReassigned\nSkipped\nCancelled",
+   "default": "Open",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "allowed_actions",
+   "fieldtype": "Small Text",
+   "label": "Allowed Actions"
+  },
+  {
+   "fieldname": "due_on",
+   "fieldtype": "Datetime",
+   "label": "Due On"
+  },
+  {
+   "fieldname": "section_trace",
+   "fieldtype": "Section Break",
+   "label": "Traceability"
+  },
+  {
+   "fieldname": "delegated_from",
+   "fieldtype": "Link",
+   "label": "Delegated From",
+   "options": "User"
+  },
+  {
+   "fieldname": "is_escalation",
+   "fieldtype": "Check",
+   "label": "Is Escalation",
+   "default": "0"
+  },
+  {
+   "fieldname": "escalated_from_task",
+   "fieldtype": "Link",
+   "label": "Escalated From Task",
+   "options": "Netryx Approval Task"
+  },
+  {
+   "fieldname": "escalation_raised",
+   "fieldtype": "Check",
+   "label": "Escalation Raised",
+   "default": "0"
+  },
+  {
+   "fieldname": "last_reminder_on",
+   "fieldtype": "Datetime",
+   "label": "Last Reminder On"
+  },
+  {
+   "fieldname": "acted_by",
+   "fieldtype": "Link",
+   "label": "Acted By",
+   "options": "User"
+  },
+  {
+   "fieldname": "acted_on",
+   "fieldtype": "Datetime",
+   "label": "Acted On"
+  },
+  {
+   "fieldname": "comments",
+   "fieldtype": "Small Text",
+   "label": "Comments"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-14 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Approval Task",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Netryx Tenant Admin",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
