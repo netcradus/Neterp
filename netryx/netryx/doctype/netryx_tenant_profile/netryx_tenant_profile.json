@@ -1,0 +1,201 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 12:00:00.000000",
+ "description": "Business details and branding of this tenant. Edited by the Tenant Admin.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "business_section",
+  "business_name",
+  "legal_name",
+  "industry",
+  "column_break_business",
+  "description",
+  "contact_section",
+  "email",
+  "phone",
+  "column_break_contact",
+  "website",
+  "address_section",
+  "address_line1",
+  "address_line2",
+  "city",
+  "column_break_address",
+  "state",
+  "pincode",
+  "country",
+  "branding_section",
+  "logo",
+  "favicon",
+  "column_break_branding",
+  "primary_color",
+  "secondary_color"
+ ],
+ "fields": [
+  {
+   "fieldname": "business_section",
+   "fieldtype": "Section Break",
+   "label": "Business"
+  },
+  {
+   "fieldname": "business_name",
+   "fieldtype": "Data",
+   "label": "Business Name",
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "fieldname": "legal_name",
+   "fieldtype": "Data",
+   "label": "Legal Name",
+   "length": 140
+  },
+  {
+   "fieldname": "industry",
+   "fieldtype": "Data",
+   "label": "Industry / Sector",
+   "length": 140
+  },
+  {
+   "fieldname": "column_break_business",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "contact_section",
+   "fieldtype": "Section Break",
+   "label": "Contact"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "column_break_contact",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "website",
+   "fieldtype": "Data",
+   "label": "Website",
+   "options": "URL"
+  },
+  {
+   "fieldname": "address_section",
+   "fieldtype": "Section Break",
+   "label": "Address"
+  },
+  {
+   "fieldname": "address_line1",
+   "fieldtype": "Data",
+   "label": "Address Line 1",
+   "length": 240
+  },
+  {
+   "fieldname": "address_line2",
+   "fieldtype": "Data",
+   "label": "Address Line 2",
+   "length": 240
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City",
+   "length": 100
+  },
+  {
+   "fieldname": "column_break_address",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Data",
+   "label": "State / Province",
+   "length": 100
+  },
+  {
+   "fieldname": "pincode",
+   "fieldtype": "Data",
+   "label": "Postal Code",
+   "length": 20
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "options": "Country"
+  },
+  {
+   "fieldname": "branding_section",
+   "fieldtype": "Section Break",
+   "label": "Branding"
+  },
+  {
+   "fieldname": "logo",
+   "fieldtype": "Attach Image",
+   "label": "Logo"
+  },
+  {
+   "fieldname": "favicon",
+   "fieldtype": "Attach Image",
+   "label": "Favicon"
+  },
+  {
+   "fieldname": "column_break_branding",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "#FD7004",
+   "fieldname": "primary_color",
+   "fieldtype": "Color",
+   "label": "Primary Colour"
+  },
+  {
+   "default": "#171717",
+   "fieldname": "secondary_color",
+   "fieldtype": "Color",
+   "label": "Secondary Colour"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Tenant Profile",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Tenant Admin",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Netryx Tenant Admin",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

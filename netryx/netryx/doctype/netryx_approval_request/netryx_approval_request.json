@@ -1,0 +1,255 @@
+{
+ "actions": [],
+ "autoname": "format:APR-{YYYY}-{#####}",
+ "creation": "2026-12-14 09:00:00.000000",
+ "description": "One approval run of a business document through a Netryx workflow.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "workflow_definition",
+  "workflow_name",
+  "trigger_event",
+  "reference_doctype",
+  "reference_name",
+  "document_title",
+  "column_break_req",
+  "status",
+  "requested_by",
+  "requested_on",
+  "amount",
+  "priority",
+  "section_progress",
+  "current_stage",
+  "current_stage_name",
+  "total_stages",
+  "stage_required_approvals",
+  "due_on",
+  "completed_on",
+  "escalation_level",
+  "allow_self_approval",
+  "auto_proceed",
+  "reminder_interval_hours",
+  "section_change",
+  "watch_field",
+  "previous_value",
+  "proposed_value",
+  "stages_json",
+  "final_comment"
+ ],
+ "fields": [
+  {
+   "fieldname": "workflow_definition",
+   "fieldtype": "Link",
+   "label": "Workflow Definition",
+   "options": "Netryx Workflow Definition",
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "workflow_name",
+   "fieldtype": "Data",
+   "label": "Workflow Name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "trigger_event",
+   "fieldtype": "Data",
+   "label": "Trigger Event"
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Reference Doctype",
+   "options": "DocType",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference Name",
+   "options": "reference_doctype",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "document_title",
+   "fieldtype": "Data",
+   "label": "Document Title"
+  },
+  {
+   "fieldname": "column_break_req",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Pending\nApproved\nRejected\nChanges Requested\nCancelled",
+   "default": "Pending",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "label": "Requested By",
+   "options": "User",
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "requested_on",
+   "fieldtype": "Datetime",
+   "label": "Requested On"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Float",
+   "label": "Amount"
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Select",
+   "label": "Priority",
+   "options": "Low\nNormal\nHigh\nUrgent",
+   "default": "Normal"
+  },
+  {
+   "fieldname": "section_progress",
+   "fieldtype": "Section Break",
+   "label": "Progress"
+  },
+  {
+   "fieldname": "current_stage",
+   "fieldtype": "Int",
+   "label": "Current Stage"
+  },
+  {
+   "fieldname": "current_stage_name",
+   "fieldtype": "Data",
+   "label": "Current Stage Name"
+  },
+  {
+   "fieldname": "total_stages",
+   "fieldtype": "Int",
+   "label": "Total Stages"
+  },
+  {
+   "fieldname": "stage_required_approvals",
+   "fieldtype": "Int",
+   "label": "Stage Required Approvals"
+  },
+  {
+   "fieldname": "due_on",
+   "fieldtype": "Datetime",
+   "label": "Due On"
+  },
+  {
+   "fieldname": "completed_on",
+   "fieldtype": "Datetime",
+   "label": "Completed On"
+  },
+  {
+   "fieldname": "escalation_level",
+   "fieldtype": "Int",
+   "label": "Escalation Level",
+   "default": "0"
+  },
+  {
+   "fieldname": "allow_self_approval",
+   "fieldtype": "Check",
+   "label": "Allow Self Approval",
+   "default": "0"
+  },
+  {
+   "fieldname": "auto_proceed",
+   "fieldtype": "Check",
+   "label": "Auto Proceed",
+   "default": "1"
+  },
+  {
+   "fieldname": "reminder_interval_hours",
+   "fieldtype": "Int",
+   "label": "Reminder Interval Hours",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_change",
+   "fieldtype": "Section Break",
+   "label": "Requested Change"
+  },
+  {
+   "fieldname": "watch_field",
+   "fieldtype": "Data",
+   "label": "Watch Field"
+  },
+  {
+   "fieldname": "previous_value",
+   "fieldtype": "Small Text",
+   "label": "Previous Value"
+  },
+  {
+   "fieldname": "proposed_value",
+   "fieldtype": "Small Text",
+   "label": "Proposed Value"
+  },
+  {
+   "fieldname": "stages_json",
+   "fieldtype": "Long Text",
+   "label": "Stage Snapshot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "final_comment",
+   "fieldtype": "Small Text",
+   "label": "Final Comment"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-14 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Approval Request",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Netryx Tenant Admin",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "reference_doctype,reference_name,status",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

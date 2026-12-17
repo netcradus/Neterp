@@ -1,0 +1,254 @@
+{
+ "actions": [],
+ "autoname": "format:WFD-{#####}",
+ "creation": "2026-12-14 09:00:00.000000",
+ "description": "Tenant-configured approval workflow (Netryx workflow engine).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "workflow_name",
+  "status",
+  "module",
+  "column_break_basic",
+  "document_type",
+  "trigger_event",
+  "watch_field",
+  "description",
+  "section_conditions",
+  "condition_logic",
+  "amount_field",
+  "conditions",
+  "section_stages",
+  "stage_source",
+  "stages",
+  "section_rules",
+  "priority",
+  "allow_self_approval",
+  "auto_proceed",
+  "column_break_esc",
+  "sla_hours",
+  "reminder_interval_hours",
+  "escalation_role",
+  "escalation_user",
+  "section_meta",
+  "activated_on",
+  "activated_by"
+ ],
+ "fields": [
+  {
+   "fieldname": "workflow_name",
+   "fieldtype": "Data",
+   "label": "Workflow Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nActive\nInactive",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "module",
+   "fieldtype": "Select",
+   "label": "Module",
+   "options": "Sales\nPurchasing\nInventory\nFinance\nGeneral",
+   "default": "General",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_basic",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "label": "Document Type",
+   "options": "DocType",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "trigger_event",
+   "fieldtype": "Select",
+   "label": "Workflow Trigger",
+   "reqd": 1,
+   "default": "On Submit",
+   "options": "On Submit\nOn Value Change\nBefore Dispatch\nBefore Stock Adjustment\nBefore Invoice Submission"
+  },
+  {
+   "fieldname": "watch_field",
+   "fieldtype": "Data",
+   "label": "Watched Field",
+   "description": "Field whose change requires approval (On Value Change)."
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "section_conditions",
+   "fieldtype": "Section Break",
+   "label": "Conditions"
+  },
+  {
+   "fieldname": "condition_logic",
+   "fieldtype": "Select",
+   "label": "Condition Logic",
+   "options": "All\nAny",
+   "default": "All"
+  },
+  {
+   "fieldname": "amount_field",
+   "fieldtype": "Data",
+   "label": "Amount Field",
+   "description": "Document field used as the transaction amount (e.g. grand_total)."
+  },
+  {
+   "fieldname": "conditions",
+   "fieldtype": "Table",
+   "label": "Conditions",
+   "options": "Netryx Workflow Condition"
+  },
+  {
+   "fieldname": "section_stages",
+   "fieldtype": "Section Break",
+   "label": "Approval Stages"
+  },
+  {
+   "fieldname": "stage_source",
+   "fieldtype": "Select",
+   "label": "Stage Source",
+   "options": "Defined Stages\nApproval Matrix",
+   "default": "Defined Stages"
+  },
+  {
+   "fieldname": "stages",
+   "fieldtype": "Table",
+   "label": "Stages",
+   "options": "Netryx Workflow Stage"
+  },
+  {
+   "fieldname": "section_rules",
+   "fieldtype": "Section Break",
+   "label": "Rules & Escalation"
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Select",
+   "label": "Priority",
+   "options": "Low\nNormal\nHigh\nUrgent",
+   "default": "Normal"
+  },
+  {
+   "fieldname": "allow_self_approval",
+   "fieldtype": "Check",
+   "label": "Allow Self Approval",
+   "default": "0"
+  },
+  {
+   "fieldname": "auto_proceed",
+   "fieldtype": "Check",
+   "label": "Proceed Automatically on Final Approval",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_esc",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sla_hours",
+   "fieldtype": "Int",
+   "label": "Default SLA (Hours)",
+   "default": "24"
+  },
+  {
+   "fieldname": "reminder_interval_hours",
+   "fieldtype": "Int",
+   "label": "Reminder Interval (Hours)",
+   "default": "12"
+  },
+  {
+   "fieldname": "escalation_role",
+   "fieldtype": "Link",
+   "label": "Escalation Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "escalation_user",
+   "fieldtype": "Link",
+   "label": "Escalation User",
+   "options": "User"
+  },
+  {
+   "fieldname": "section_meta",
+   "fieldtype": "Section Break",
+   "label": "Activation"
+  },
+  {
+   "fieldname": "activated_on",
+   "fieldtype": "Datetime",
+   "label": "Activated On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "activated_by",
+   "fieldtype": "Link",
+   "label": "Activated By",
+   "options": "User",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-14 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Workflow Definition",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Netryx Tenant Admin",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "workflow_name,document_type,module",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "workflow_name",
+ "track_changes": 1
+}

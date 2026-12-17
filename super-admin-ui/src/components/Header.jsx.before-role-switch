@@ -1,0 +1,252 @@
+import { useMemo, useState } from 'react'
+
+const sectors = [
+  'E-Commerce', 'Retail', 'Finance & Accounting', 'Banking & Payments',
+  'Sales & CRM', 'Purchasing & Procurement', 'Inventory & Warehouse',
+  'Real Estate', 'Hospital / Healthcare', 'School / Education',
+  'Restaurant / Food Service', 'Food Delivery', 'Travel & Tourism',
+  'Booking & Reservations', 'Enterprise / Corporate', 'HR & Payroll',
+  'Logistics & Transportation', 'Manufacturing', 'Construction',
+  'Hospitality / Hotels',
+]
+
+const searchPages = [
+  ['Dashboard', 'Dashboard'],
+  ['Tenants', 'sa:Tenants'],
+  ['Plans', 'sa:Plans'],
+  ['Billing', 'sa:Billing'],
+  ['Sector packs', 'sa:Sector packs'],
+  ['Usage and storage', 'sa:Usage and storage'],
+  ['Backups', 'sa:Backups'],
+  ['Support requests', 'sa:Support requests'],
+  ['Announcements', 'sa:Announcements'],
+  ['Platform team', 'sa:Platform team'],
+  ['System health', 'sa:System health'],
+  ['Chat', 'main:Chat'],
+  ['Notifications', 'app:Notifications'],
+  ['Settings', 'sa:Settings'],
+  ['Help & User Guide', 'help:Guide'],
+]
+
+function Icon({ name }) {
+  const paths = {
+    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+    chat: <><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z" /></>,
+    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></>,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.4-2.8 2.8-1.5-1.5a8 8 0 0 1-2 .8V21h-4v-2.4a8 8 0 0 1-2-.8l-1.5 1.5-2.8-2.8L5.8 15a8 8 0 0 1-.8-2H2v-4h3a8 8 0 0 1 .8-2L4.4 5.6l2.8-2.8 1.5 1.5a8 8 0 0 1 2-.8V1h4v2.5a8 8 0 0 1 2 .8l1.5-1.5L21 5.6 19.5 7a8 8 0 0 1 .8 2H23v4h-2.7a8 8 0 0 1-.9 2Z" /></>,
+    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4" /></>,
+    fullscreen: <><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></>,
+    plus: <><path d="M12 5v14M5 12h14" /></>,
+    user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+    logout: <><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" /></>,
+    chevron: <path d="m7 10 5 5 5-5" />,
+  }
+
+  return (
+    <svg className="header-icon" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+      strokeLinejoin="round" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  )
+}
+
+function Menu({ title, children, open, onToggle }) {
+  return (
+    <div className="header-menu">
+      <button type="button" className="header-icon-button"
+        aria-label={title} aria-expanded={open} onClick={onToggle}>
+        {children}
+      </button>
+    </div>
+  )
+}
+
+export default function Header({ activePage, onNavigate }) {
+  const [query, setQuery] = useState('')
+  const [sector, setSector] = useState('Travel & Tourism')
+  const [openMenu, setOpenMenu] = useState('')
+  const [roleInfoOpen, setRoleInfoOpen] = useState(false)
+
+  const filteredPages = useMemo(() => {
+    const value = query.trim().toLowerCase()
+    return value
+      ? searchPages.filter(([label]) => label.toLowerCase().includes(value))
+      : []
+  }, [query])
+
+  const navigate = (route) => {
+    onNavigate?.(route)
+    setQuery('')
+    setOpenMenu('')
+  }
+
+  const toggleMenu = (name) => {
+    setOpenMenu((current) => current === name ? '' : name)
+  }
+
+  const toggleTheme = () => {
+    const root = document.documentElement
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+  }
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.()
+    } else {
+      document.documentElement.requestFullscreen?.()
+    }
+  }
+
+  return (
+    <header className="topbar netryx-topbar">
+      <div className="header-search-area">
+        <div className="header-search">
+          <Icon name="search" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && filteredPages[0]) {
+                navigate(filteredPages[0][1])
+              }
+              if (event.key === 'Escape') setQuery('')
+            }}
+            placeholder="Search menu..."
+            aria-label="Search menu"
+          />
+          <kbd>Ctrl K</kbd>
+        </div>
+
+        {query.trim() && (
+          <div className="header-search-results">
+            {filteredPages.length ? filteredPages.map(([label, route]) => (
+              <button type="button" key={route} onClick={() => navigate(route)}>
+                {label}
+              </button>
+            )) : <span>No matching pages</span>}
+          </div>
+        )}
+      </div>
+
+      <div className="header-context">
+        <div className="header-role-wrap">
+          <button type="button" className="header-context-button"
+            onClick={() => setRoleInfoOpen(!roleInfoOpen)}>
+            <span className="header-role-dot" />
+            Super Admin
+            <Icon name="chevron" />
+          </button>
+          {roleInfoOpen && (
+            <div className="header-dropdown role-dropdown">
+              <strong>Super Admin</strong>
+              <span>Authenticated platform role</span>
+              <small>Role permissions are managed by Frappe.</small>
+            </div>
+          )}
+        </div>
+
+        <label className="header-sector-select">
+          <span>Sector</span>
+          <select value={sector} onChange={(event) => {
+            setSector(event.target.value)
+            navigate(`sec:${event.target.value}:Dashboard`)
+          }}>
+            {sectors.map((item) => <option key={item}>{item}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="topbar-right header-actions">
+        <button type="button" className="header-icon-button"
+          title="Chat" aria-label="Chat" onClick={() => navigate('main:Chat')}>
+          <Icon name="chat" />
+        </button>
+
+        <button type="button" className="header-icon-button"
+          title="Settings" aria-label="Settings" onClick={() => navigate('sa:Settings')}>
+          <Icon name="settings" />
+        </button>
+
+        <button type="button" className="header-icon-button"
+          title="Toggle theme" aria-label="Toggle theme" onClick={toggleTheme}>
+          <Icon name="sun" />
+        </button>
+
+        <button type="button" className="header-icon-button"
+          title="Fullscreen" aria-label="Fullscreen" onClick={toggleFullscreen}>
+          <Icon name="fullscreen" />
+        </button>
+
+        <div className="header-menu">
+          <button type="button" className="header-icon-button notification-button"
+            title="Notifications" aria-label="Notifications"
+            onClick={() => toggleMenu('notifications')}>
+            <Icon name="bell" />
+          </button>
+          {openMenu === 'notifications' && (
+            <div className="header-dropdown">
+              <strong>Notifications</strong>
+              <p>No notifications are connected yet.</p>
+              <button type="button" onClick={() => navigate('app:Notifications')}>
+                Open notifications
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="header-menu">
+          <button type="button" className="header-icon-button"
+            title="Quick Create" aria-label="Quick Create"
+            onClick={() => toggleMenu('create')}>
+            <Icon name="plus" />
+          </button>
+          {openMenu === 'create' && (
+            <div className="header-dropdown">
+              <strong>Quick Create</strong>
+              <button type="button" onClick={() => navigate('app:Task')}>New task</button>
+              <button type="button" onClick={() => navigate('app:Event')}>New event</button>
+              <button type="button" onClick={() => navigate('main:Email')}>New email</button>
+              <button type="button" onClick={() => navigate('sa:Tenants')}>New tenant</button>
+            </div>
+          )}
+        </div>
+
+        <div className="header-menu">
+          <button type="button" className="header-profile-button"
+            aria-label="Profile menu" onClick={() => toggleMenu('profile')}>
+            <span className="header-profile-avatar">S</span>
+            <span className="header-profile-label">Super Admin</span>
+            <Icon name="chevron" />
+          </button>
+          {openMenu === 'profile' && (
+            <div className="header-dropdown profile-dropdown">
+              <strong>Super Admin</strong>
+              <button type="button" onClick={() => navigate('profile:Me')}>
+                <Icon name="user" /> Profile
+              </button>
+              <button type="button" onClick={() => navigate('security:Privacy')}>
+                <Icon name="settings" /> Security & Privacy
+              </button>
+              <button type="button" onClick={() => navigate('sa:Settings')}>
+                <Icon name="settings" /> App Settings
+              </button>
+              <button type="button" onClick={() => navigate('help:Guide')}>
+                Help Guide
+              </button>
+              <div className="header-dropdown-divider" />
+              <button type="button" className="header-logout"
+                onClick={() => { window.location.href = '/api/method/logout' }}>
+                <Icon name="logout" /> Sign Out
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="header-page-context">
+        <span>Netryx</span><span>/</span><strong>{activePage}</strong>
+      </div>
+    </header>
+  )
+}
