@@ -3,6 +3,8 @@ import { Icon } from '../components/Icons'
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Dashboard', icon: 'overview', section: 'Workspace' },
+  { id: 'masters', label: 'Masters', icon: 'masters', section: 'ERP' },
+  { id: 'inventory', label: 'Inventory & Stock', icon: 'inventory', section: 'ERP' },
   { id: 'users', label: 'Users', icon: 'users', section: 'Workspace' },
   { id: 'roles', label: 'Roles & Permissions', icon: 'roles', section: 'Workspace' },
   { id: 'apps', label: 'Applications', icon: 'apps', section: 'Workspace' },
@@ -46,7 +48,7 @@ export function DashboardLayout({
       item.label.toLowerCase().includes(navSearch.trim().toLowerCase()),
   )
   const canOpen = (id) => !allowedPages || allowedPages.has(id)
-  const sections = ['Workspace', 'Organization']
+  const sections = ['Workspace', 'ERP', 'Organization']
 
   const handleSelect = (id) => {
     onNavigate(id)
