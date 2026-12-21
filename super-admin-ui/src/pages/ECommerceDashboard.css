@@ -1202,3 +1202,650 @@
     transition-duration: .01ms !important;
   }
 }
+
+
+/* =========================================================
+   NETRYX COMMERCE — PREMIUM SUPER ADMIN-STYLE HERO
+   Scoped exclusively to the E-Commerce hero.
+   ========================================================= */
+
+.ec-page .ec-hero {
+  min-height: 300px;
+  padding: 30px 5%;
+  isolation: isolate;
+  border: 1px solid rgba(244,119,33,.28);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 80% 52%, rgba(244,119,33,.25), transparent 43%),
+    radial-gradient(ellipse at 10% 100%, rgba(110,55,22,.19), transparent 45%),
+    linear-gradient(115deg, #0d0d10 8%, #171311 58%, #29190f 100%);
+  box-shadow: 0 14px 38px rgba(0,0,0,.22);
+}
+
+.ec-page .ec-hero::before {
+  opacity: .17;
+  background-image: radial-gradient(rgba(255,255,255,.19) 1px, transparent 1px);
+  background-size: 19px 19px;
+  mask-image: linear-gradient(to right, transparent 20%, #000 100%);
+}
+
+.ec-page .ec-hero-content {
+  width: 52%;
+  max-width: 560px;
+  padding-bottom: 22px;
+}
+
+.ec-page .ec-hero-eyebrow {
+  color: #ffad72;
+  letter-spacing: 1.8px;
+}
+
+.ec-page .ec-hero h2 {
+  color: #fff;
+  font-size: clamp(32px, 3.7vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -1.7px;
+}
+
+.ec-page .ec-hero h2 em {
+  color: #ff8738;
+  text-shadow: 0 0 24px rgba(244,119,33,.2);
+}
+
+.ec-page .ec-hero-content > p {
+  color: #b6b0ad;
+}
+
+.ec-page .ec-hero-tags span {
+  color: #e7ded8;
+  background: rgba(255,255,255,.045);
+  border-color: rgba(255,255,255,.13);
+  transition: .2s ease;
+}
+
+.ec-page .ec-hero-tags span:hover {
+  color: #fff;
+  background: rgba(244,119,33,.14);
+  border-color: rgba(244,119,33,.5);
+}
+
+.ec-page .ec-hero-visual {
+  right: 3%;
+  width: 46%;
+  height: calc(100% - 40px);
+  top: 0;
+  bottom: 40px;
+}
+
+.ec-page .ec-hero-glow {
+  width: 270px;
+  height: 270px;
+  background: rgba(244,119,33,.23);
+  filter: blur(72px);
+}
+
+.ec-page .ec-orbit {
+  border-color: rgba(255,166,104,.28);
+}
+
+.ec-page .ec-orbit-one {
+  width: 210px;
+  height: 210px;
+}
+
+.ec-page .ec-orbit-two {
+  width: 285px;
+  height: 155px;
+  border-color: rgba(255,255,255,.17);
+}
+
+.ec-page .ec-orbit-three {
+  width: 335px;
+  height: 235px;
+  border-color: rgba(244,119,33,.25);
+}
+
+.ec-page .ec-hero-core {
+  width: 118px;
+  height: 118px;
+  border: 1px solid rgba(255,166,104,.65);
+  background: radial-gradient(circle at 35% 25%, #493023, #171311 72%);
+  box-shadow:
+    0 0 42px rgba(244,119,33,.28),
+    inset 0 0 28px rgba(244,119,33,.17);
+}
+
+.ec-page .ec-core-symbol {
+  color: #ff9a58;
+  text-shadow: 0 0 24px rgba(244,119,33,.7);
+}
+
+.ec-page .ec-float-card {
+  min-width: 142px;
+  padding: 11px 14px;
+  gap: 4px;
+  border: 1px solid rgba(255,166,104,.3);
+  border-radius: 12px;
+  background: rgba(23,19,17,.94);
+  box-shadow: 0 12px 30px rgba(0,0,0,.32), 0 0 18px rgba(244,119,33,.08);
+  backdrop-filter: blur(14px);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.ec-page .ec-float-card:hover {
+  border-color: rgba(255,145,76,.8);
+  box-shadow: 0 14px 32px rgba(0,0,0,.35), 0 0 22px rgba(244,119,33,.18);
+}
+
+.ec-page .ec-float-card > span {
+  color: #c1b5ad;
+  font-size: 10px;
+}
+
+.ec-page .ec-float-card strong {
+  color: #fff;
+  font-size: 19px;
+}
+
+.ec-page .ec-float-card small {
+  color: #ffad72;
+}
+
+.ec-page .ec-float-top {
+  top: 10%;
+  right: 0;
+}
+
+.ec-page .ec-float-bottom {
+  bottom: 12%;
+  left: 0;
+  animation-delay: -2s;
+}
+
+.ec-page .ec-float-visitors {
+  top: 65%;
+  right: 0;
+  animation-delay: -3.5s;
+}
+
+.ec-page .ec-hero-bottom {
+  left: 5%;
+  right: 5%;
+  border-color: rgba(255,255,255,.12);
+  color: #a69a92;
+}
+
+.ec-page .ec-hero-bottom b {
+  color: #ff8738;
+}
+
+/* Responsive hero composition */
+@media (max-width: 760px) {
+  .ec-page .ec-hero {
+    min-height: 480px;
+    align-items: flex-start;
+    padding: 27px 22px;
+  }
+
+  .ec-page .ec-hero-content {
+    width: 100%;
+    padding-bottom: 0;
+  }
+
+  .ec-page .ec-hero-visual {
+    top: auto;
+    bottom: 38px;
+    right: 0;
+    width: 100%;
+    height: 220px;
+  }
+
+  .ec-page .ec-hero-core {
+    width: 88px;
+    height: 88px;
+  }
+
+  .ec-page .ec-core-symbol {
+    font-size: 31px;
+  }
+
+  .ec-page .ec-orbit-one {
+    width: 150px;
+    height: 150px;
+  }
+
+  .ec-page .ec-orbit-two {
+    width: 205px;
+    height: 112px;
+  }
+
+  .ec-page .ec-orbit-three {
+    width: 240px;
+    height: 165px;
+  }
+
+  .ec-page .ec-float-card {
+    min-width: 120px;
+    padding: 9px 10px;
+  }
+
+  .ec-page .ec-float-card strong {
+    font-size: 16px;
+  }
+
+  .ec-page .ec-float-top {
+    top: 0;
+    right: 3%;
+  }
+
+  .ec-page .ec-float-bottom {
+    bottom: 0;
+    left: 2%;
+  }
+
+  .ec-page .ec-float-visitors {
+    top: 0;
+    left: 3%;
+    right: auto;
+  }
+
+  .ec-page .ec-hero-bottom {
+    z-index: 4;
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .ec-page .ec-hero {
+    min-height: 465px;
+  }
+
+  .ec-page .ec-hero h2 {
+    font-size: 32px;
+  }
+
+  .ec-page .ec-float-card {
+    min-width: 108px;
+  }
+}
+
+/* E-Commerce orbit motion — fixed center, smooth rotation */
+.ec-page .ec-hero-visual {
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.ec-page .ec-orbit {
+  left: 50%;
+  top: 50%;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.ec-page .ec-orbit-one {
+  animation: ec-fixed-orbit-a 24s linear infinite;
+}
+
+.ec-page .ec-orbit-two {
+  animation: ec-fixed-orbit-b 34s linear infinite;
+}
+
+.ec-page .ec-orbit-three {
+  animation: ec-fixed-orbit-c 46s linear infinite;
+}
+
+@keyframes ec-fixed-orbit-a {
+  from { transform: translate(-50%, -50%) rotate(-24deg); }
+  to   { transform: translate(-50%, -50%) rotate(336deg); }
+}
+
+@keyframes ec-fixed-orbit-b {
+  from { transform: translate(-50%, -50%) rotate(48deg); }
+  to   { transform: translate(-50%, -50%) rotate(-312deg); }
+}
+
+@keyframes ec-fixed-orbit-c {
+  from { transform: translate(-50%, -50%) rotate(-58deg); }
+  to   { transform: translate(-50%, -50%) rotate(302deg); }
+}
+
+.ec-page .ec-hero-visual:hover .ec-orbit {
+  border-color: rgba(255,151,75,.62);
+  box-shadow: 0 0 16px rgba(244,119,33,.13);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-page .ec-orbit {
+    animation: none !important;
+  }
+}
+
+
+/* NETRYX COMMERCE FINAL HERO ORBIT */
+.ec-page .ec-hero-orbit {
+  min-height: 330px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 76% 50%, rgba(244,119,33,.24), transparent 42%),
+    linear-gradient(115deg, #0b0b0d 5%, #19120f 60%, #2a180e 100%);
+  border: 1px solid rgba(244,119,33,.38);
+  box-shadow: 0 18px 48px rgba(0,0,0,.25);
+}
+.ec-page .ec-hero-orbit .ec-hero-content {
+  width: 47%;
+  max-width: 500px;
+  z-index: 5;
+}
+.ec-page .ec-hero-orbit .ec-hero-visual {
+  position: absolute;
+  top: 0;
+  right: 2%;
+  bottom: 0;
+  width: 49%;
+  height: 100%;
+  overflow: visible;
+}
+.ec-page .ec-hero-orbit .ec-orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  transform-origin: center;
+  will-change: transform;
+}
+.ec-page .ec-hero-orbit .ec-orbit-one {
+  width: 210px;
+  height: 210px;
+  border: 1px solid rgba(255,157,91,.62);
+  animation: ec-final-orbit-a 28s linear infinite;
+}
+.ec-page .ec-hero-orbit .ec-orbit-two {
+  width: 290px;
+  height: 155px;
+  border: 1px solid rgba(255,255,255,.28);
+  animation: ec-final-orbit-b 38s linear infinite;
+}
+.ec-page .ec-hero-orbit .ec-orbit-three {
+  width: 340px;
+  height: 235px;
+  border: 1px dashed rgba(244,119,33,.42);
+  animation: ec-final-orbit-c 48s linear infinite;
+}
+@keyframes ec-final-orbit-a {
+  from { transform: translate(-50%,-50%) rotate(-24deg); }
+  to { transform: translate(-50%,-50%) rotate(336deg); }
+}
+@keyframes ec-final-orbit-b {
+  from { transform: translate(-50%,-50%) rotate(48deg); }
+  to { transform: translate(-50%,-50%) rotate(408deg); }
+}
+@keyframes ec-final-orbit-c {
+  from { transform: translate(-50%,-50%) rotate(-58deg); }
+  to { transform: translate(-50%,-50%) rotate(302deg); }
+}
+.ec-page .ec-hero-orbit .ec-hero-core {
+  z-index: 3;
+  animation: ec-final-core-glow 4s ease-in-out infinite;
+}
+@keyframes ec-final-core-glow {
+  50% {
+    box-shadow: 0 0 48px rgba(244,119,33,.4),
+                inset 0 0 30px rgba(244,119,33,.2);
+  }
+}
+.ec-page .ec-hero-orbit .ec-float-card {
+  z-index: 4;
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+}
+.ec-page .ec-hero-orbit .ec-float-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255,145,76,.9);
+  box-shadow: 0 15px 35px rgba(0,0,0,.4), 0 0 22px rgba(244,119,33,.2);
+}
+@media (max-width: 760px) {
+  .ec-page .ec-hero-orbit { min-height: 480px; }
+  .ec-page .ec-hero-orbit .ec-hero-content { width: 100%; }
+  .ec-page .ec-hero-orbit .ec-hero-visual {
+    top: auto;
+    right: 0;
+    bottom: 38px;
+    width: 100%;
+    height: 220px;
+  }
+  .ec-page .ec-hero-orbit .ec-orbit-one { width: 150px; height: 150px; }
+  .ec-page .ec-hero-orbit .ec-orbit-two { width: 205px; height: 112px; }
+  .ec-page .ec-hero-orbit .ec-orbit-three { width: 240px; height: 165px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ec-page .ec-hero-orbit .ec-orbit,
+  .ec-page .ec-hero-orbit .ec-hero-core { animation: none !important; }
+}
+
+
+/* E-COMMERCE — KEEP HERO DARK IN LIGHT MODE, LIKE SUPER ADMIN */
+html:not([data-theme="dark"]) .ec-page .ec-hero,
+body:not([data-theme="dark"]) .ec-page .ec-hero {
+  background:
+    radial-gradient(ellipse at 80% 52%, rgba(244,119,33,.25), transparent 43%),
+    radial-gradient(ellipse at 10% 100%, rgba(110,55,22,.19), transparent 45%),
+    linear-gradient(115deg, #0d0d10 8%, #171311 58%, #29190f 100%) !important;
+  color: #fff !important;
+  border-color: rgba(244,119,33,.28) !important;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-hero h2,
+body:not([data-theme="dark"]) .ec-page .ec-hero h2 {
+  color: #fff !important;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-hero h2 em,
+body:not([data-theme="dark"]) .ec-page .ec-hero h2 em {
+  color: #ff8738 !important;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-hero-content > p,
+body:not([data-theme="dark"]) .ec-page .ec-hero-content > p {
+  color: #b6b0ad !important;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-hero-tags span,
+body:not([data-theme="dark"]) .ec-page .ec-hero-tags span {
+  color: #e7ded8 !important;
+  background: rgba(255,255,255,.045) !important;
+  border-color: rgba(255,255,255,.13) !important;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-hero-core,
+body:not([data-theme="dark"]) .ec-page .ec-hero-core {
+  color: #fff !important;
+  background: radial-gradient(circle at 35% 25%, #493023, #171311 72%) !important;
+}
+
+/* E-Commerce: light theme, excluding the hero */
+html:not([data-theme="dark"]) .ec-page {
+  --ec-bg: #f6f7f9;
+  --ec-panel: #ffffff;
+  --ec-panel-2: #f1f3f6;
+  --ec-border: #e1e4e9;
+  --ec-text: #20242c;
+  --ec-muted: #626b79;
+  --ec-orange-light: #c4560c;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-button-secondary,
+html:not([data-theme="dark"]) .ec-page .ec-product-detail button {
+  background: #fff;
+  color: #303640;
+  border-color: #d8dde5;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-button-secondary:hover {
+  background: #fff3e9;
+  border-color: #f47721;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-preview-pill {
+  color: #a6470d;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-products-table th {
+  color: #626b79;
+  background: #f3f5f7;
+  border-color: #e1e4e9;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-products-table td {
+  color: #303640;
+  border-color: #e1e4e9;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-health-stat span {
+  color: #626b79;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-health-note {
+  color: #85440f;
+}
+
+html:not([data-theme="dark"]) .ec-page .ec-section .ec-card {
+  color: var(--ec-text);
+}
+
+/* E-Commerce dashboard — hover below the hero */
+.ec-page .ec-section .ec-card {
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+
+.ec-page .ec-section .ec-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(244,119,33,.45);
+  box-shadow: 0 10px 26px rgba(0,0,0,.12),
+              0 0 16px rgba(244,119,33,.08);
+}
+
+.ec-page .ec-products-table tbody tr {
+  transition: background .2s ease;
+  cursor: pointer;
+}
+
+.ec-page .ec-products-table tbody tr:hover {
+  background: rgba(244,119,33,.09);
+}
+
+.ec-page .ec-products-table tbody tr:hover .ec-row-action {
+  color: #f47721;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-page .ec-section .ec-card:hover {
+    transform: none;
+  }
+}
+
+/* E-Commerce dashboard — hover below the hero */
+.ec-page .ec-section .ec-card {
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+
+.ec-page .ec-section .ec-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(244,119,33,.45);
+  box-shadow: 0 10px 26px rgba(0,0,0,.12),
+              0 0 16px rgba(244,119,33,.08);
+}
+
+.ec-page .ec-products-table tbody tr {
+  transition: background .2s ease;
+  cursor: pointer;
+}
+
+.ec-page .ec-products-table tbody tr:hover {
+  background: rgba(244,119,33,.09);
+}
+
+.ec-page .ec-products-table tbody tr:hover .ec-row-action {
+  color: #f47721;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-page .ec-section .ec-card:hover {
+    transform: none;
+  }
+}
+
+/* Hero navigation — subtle hover */
+.ec-hero .ec-navigable {
+  cursor: pointer;
+  transition: filter .2s ease, box-shadow .2s ease;
+}
+
+.ec-hero .ec-navigable:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 4px 18px rgba(244, 119, 33, .2);
+}
+
+/* Dashboard hover enhancements — excluding hero */
+.ec-page .ec-section .ec-card {
+  transition: transform .22s ease,
+              box-shadow .22s ease,
+              border-color .22s ease;
+}
+
+.ec-page .ec-section .ec-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(244, 119, 33, .55);
+  box-shadow: 0 8px 24px rgba(244, 119, 33, .12);
+}
+
+/* Table row hover */
+.ec-page .ec-section tbody tr {
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+
+.ec-page .ec-section tbody tr:hover {
+  background-color: rgba(244, 119, 33, .08);
+  box-shadow: inset 3px 0 0 #f47721;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .ec-page .ec-section .ec-card:hover {
+    transform: none;
+  }
+}
+
+/* Enhanced dashboard hover — excludes hero */
+.ec-page .ec-section .ec-card {
+  transition: transform .25s ease,
+              box-shadow .25s ease,
+              border-color .25s ease;
+}
+
+.ec-page .ec-section .ec-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(244, 119, 33, .65);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, .10),
+              0 0 0 1px rgba(244, 119, 33, .12);
+}
+
+.ec-page .ec-section .ec-clickable {
+  cursor: pointer;
+}
+
+.ec-page .ec-section .ec-clickable:focus-visible {
+  outline: 2px solid #f47721;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-page .ec-section .ec-card {
+    transition: none;
+  }
+
+  .ec-page .ec-section .ec-card:hover {
+    transform: none;
+  }
+}

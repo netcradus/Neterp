@@ -1,447 +1,481 @@
+import React, { useEffect, useState } from "react";
+import "./SuperAdminDashboard.css";
+import "./SuperAdminDashboardLayout.css";
 
-import React, { useMemo, useState, useCallback } from "react";
-import "./ECommerceDashboard.css";
-
-const SAMPLE_DATA = {
-  todayRevenue: 2450,
-  newOrders: 4,
-  activeVisitors: 18,
-  revenue: 12450,
-  revenueGrowth: 5.2,
-  orders: 18,
-  orderGrowth: 3.1,
-  averageOrder: 692,
-  profit: 22,
-  fulfilment: 2.1,
-  satisfaction: 4.5,
-  customers: 86,
-  returningCustomers: 32,
-  pendingOrders: 5,
-  processingOrders: 4,
-  shippedOrders: 6,
-  deliveredOrders: 3,
-  products: [
-    { name: "Classic Cotton Shirt", sku: "PRD-001", sold: 12, revenue: 2400, stock: 34, status: "In stock" },
-    { name: "Everyday Sneakers", sku: "PRD-002", sold: 8, revenue: 3200, stock: 5, status: "Low stock" },
-    { name: "Premium Backpack", sku: "PRD-003", sold: 6, revenue: 1800, stock: 21, status: "In stock" },
-    { name: "Essential Watch", sku: "PRD-004", sold: 5, revenue: 1500, stock: 0, status: "Out of stock" }
-  ],
-  revenueSeries: [28, 42, 35, 58, 48, 72, 62, 80, 68, 91, 76, 100],
-  salesSeries: [32, 48, 40, 65, 54, 78, 68],
-  salesLabels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+const routes = {
+  tenants: "sa:Tenants",
+  billing: "sa:Billing",
+  plans: "sa:Plans",
+  storage: "sa:Usage and storage",
+  support: "sa:Support requests",
+  announcements: "sa:Announcements"
 };
 
-const PERIODS = ["7 days", "30 days", "90 days"];
+const num = value => Number(value) || 0;
+const fmt = value => num(value).toLocaleString("en-IN");
 
-const money = (value) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0
-  }).format(Number(value || 0));
+async function api(method, args = {}) {
+  const qs = new URLSearchParams(args);
+  const response = await fetch(
+    `/api/method/${method}${qs.size ? `?${qs}` : ""}`,
+    { credentials: "same-origin" }
+  );
 
-const number = (value) =>
-  new Intl.NumberFormat("en-IN").format(Number(value || 0));
+  if (!response.ok) throw new Error("Request failed");
 
-function Icon({ children, className = "" }) {
-  return <span className={`ec-icon ${className}`} aria-hidden="true">{children}</span>;
+  const json = await response.json();
+  if (json.exc) throw new Error("Request failed");
+  return json.message;
 }
 
-function Trend({ value, label = "vs previous period" }) {
-  const positive = Number(value) >= 0;
+async function getTenants() {
+  const rows = [];
+
+  for (let start = 0; ; start += 100) {
+    const result = await api("netryx.super_admin_api.list_tenants", {
+      limit_start: start,
+      limit_page_length: 100
+    });
+
+    const page = Array.isArray(result) ? result : result?.data;
+    if (!Array.isArray(page)) throw new Error("Invalid tenant response");
+
+    rows.push(...page);
+    if (page.length < 100) return rows;
+  }
+}
+
+function Icon({ name, size = 22 }) {
+  const paths = {
+    grid: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
+    building: <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-5h6v5M8 7h2m4 0h2M8 11h2m4 0h2"/></>,
+    users: <><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3a6 6 0 0 1 4 6"/></>,
+    revenue: <><rect x="2" y="5" width="20" height="14" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M5 12h1m12 0h1"/></>,
+    storage: <><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></>,
+    arrow: <><path d="M5 12h14m-6-6 6 6-6 6"/></>,
+    refresh: <><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 9a8 8 0 0 1 14-3l1 6M4 12l1 6a8 8 0 0 0 14-3"/></>,
+    alert: <><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3v1"/></>,
+    layers: <><path d="m12 2 10 6-10 6L2 8l10-6ZM2 12l10 6 10-6M2 16l10 6 10-6"/></>
+  };
 
   return (
-    <span className={`ec-trend ${positive ? "positive" : "negative"}`}>
-      <span>{positive ? "↗" : "↘"}</span>
-      {Math.abs(Number(value || 0)).toFixed(1)}%
-      <small>{label}</small>
-    </span>
+    <svg width={size} height={size} viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="1.7"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name] || paths.grid}
+    </svg>
   );
 }
 
-function MetricCard({ icon, label, value, note, trend, tone = "orange" }) {
+function Metric({ label, value, note, icon, onClick }) {
   return (
-    <article className={`ec-card ec-kpi ec-kpi-${tone}`}>
-      <div className="ec-kpi-top">
-        <span className="ec-kpi-label">{label}</span>
-        <Icon>{icon}</Icon>
+    <button type="button" className="sax-metric" onClick={onClick}>
+      <div className="sax-metric-head">
+        <span>{label}</span>
+        <span className="sax-icon"><Icon name={icon}/></span>
       </div>
-      <div className="ec-kpi-value">{value}</div>
-      <div className="ec-kpi-bottom">
-        {trend !== undefined ? <Trend value={trend} /> : <span className="ec-muted">{note}</span>}
+      <strong>{value}</strong>
+      <div className="sax-metric-foot">
+        <small>{note}</small>
+        <Icon name="arrow" size={16}/>
       </div>
-      <span className="ec-kpi-decoration" />
-    </article>
+    </button>
   );
 }
 
-function PanelHeading({ eyebrow, title, description, action }) {
+function Panel({ title, subtitle, icon, action, onClick, children, wide }) {
   return (
-    <div className="ec-panel-heading">
-      <div>
-        {eyebrow && <span className="ec-eyebrow">{eyebrow}</span>}
-        <h3>{title}</h3>
-        {description && <p>{description}</p>}
-      </div>
-      {action}
-    </div>
-  );
-}
-
-function LineChart({ values, labels }) {
-  const [active, setActive] = useState(null);
-  const width = 640;
-  const height = 220;
-  const pad = 18;
-  const max = Math.max(...values, 10) * 1.15;
-  const points = values.map((value, index) => ({
-    x: pad + (index * (width - pad * 2)) / Math.max(values.length - 1, 1),
-    y: height - pad - (value / max) * (height - pad * 2),
-    value
-  }));
-
-  const line = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
-  const area = `${line} L ${points[points.length - 1].x} ${height - pad} L ${points[0].x} ${height - pad} Z`;
-
-  return (
-    <div className="ec-chart-wrap">
-      <div className="ec-chart-tooltip">
-        {active !== null
-          ? `${labels?.[active] || `Point ${active + 1}`}: ${number(values[active])}`
-          : "Move over the chart to explore"}
-      </div>
-      <svg className="ec-line-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Revenue trend chart">
-        {[0.25, 0.5, 0.75].map((fraction) => (
-          <line key={fraction} x1={pad} x2={width - pad} y1={height - fraction * (height - pad * 2)} y2={height - fraction * (height - pad * 2)} className="ec-chart-gridline" />
-        ))}
-        <path d={area} className="ec-chart-area" />
-        <path d={line} className="ec-chart-line" />
-        {points.map((point, index) => (
-          <g key={index} onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(null)}>
-            <circle cx={point.x} cy={point.y} r="13" className="ec-chart-hit" />
-            <circle cx={point.x} cy={point.y} r={active === index ? 6 : 3.5} className="ec-chart-dot" />
-          </g>
-        ))}
-      </svg>
-      <div className="ec-chart-labels">
-        {(labels || values.map((_, i) => `P${i + 1}`)).map((label, i) => (
-          <span key={i}>{label}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function BarChart({ values, labels }) {
-  const [active, setActive] = useState(null);
-  const max = Math.max(...values, 1);
-
-  return (
-    <div className="ec-bar-chart">
-      {values.map((value, index) => (
-        <div
-          className={`ec-bar-column ${active === index ? "active" : ""}`}
-          key={index}
-          onMouseEnter={() => setActive(index)}
-          onMouseLeave={() => setActive(null)}
-        >
-          <div className="ec-bar-value">{number(value)}</div>
-          <div className="ec-bar-track">
-            <div className="ec-bar-fill" style={{ height: `${(value / max) * 100}%` }} />
+    <section className={`sax-panel ${wide ? "sax-wide" : ""}`}>
+      <div className="sax-panel-head">
+        <div className="sax-panel-title">
+          <span className="sax-panel-icon"><Icon name={icon} size={20}/></span>
+          <div>
+            <h2>{title}</h2>
+            <p>{subtitle}</p>
           </div>
-          <span>{labels?.[index] || `P${index + 1}`}</span>
         </div>
-      ))}
-    </div>
-  );
-}
-
-function StatusRow({ label, count, total, tone }) {
-  const percentage = total ? (count / total) * 100 : 0;
-
-  return (
-    <div className="ec-status-row">
-      <div className="ec-status-label">
-        <span><i className={`ec-status-dot ${tone}`} />{label}</span>
-        <strong>{count}</strong>
-      </div>
-      <div className="ec-status-track">
-        <span className={tone} style={{ width: `${percentage}%` }} />
-      </div>
-    </div>
-  );
-}
-
-export default function ECommerceDashboard({ data, onRefresh }) {
-  const [period, setPeriod] = useState("30 days");
-  const [refreshing, setRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
-  const [selectedProduct, setSelectedProduct] = useState(null);
-
-  const dashboard = data || SAMPLE_DATA;
-  const isPreview = !data;
-
-  const periodFactor = period === "7 days" ? 0.28 : period === "90 days" ? 2.7 : 1;
-
-  const metrics = useMemo(() => ({
-    revenue: dashboard.revenue * periodFactor,
-    orders: Math.max(0, Math.round(dashboard.orders * periodFactor)),
-    revenueSeries: dashboard.revenueSeries.map((v) => Math.round(v * periodFactor)),
-    salesSeries: dashboard.salesSeries.map((v) => Math.max(0, Math.round(v * periodFactor)))
-  }), [dashboard, periodFactor]);
-
-  const orderTotal =
-    dashboard.pendingOrders +
-    dashboard.processingOrders +
-    dashboard.shippedOrders +
-    dashboard.deliveredOrders;
-
-  const refresh = useCallback(async () => {
-    if (!onRefresh || refreshing) return;
-    setRefreshing(true);
-    try {
-      await onRefresh();
-      setLastUpdated(new Date());
-    } finally {
-      setRefreshing(false);
-    }
-  }, [onRefresh, refreshing]);
-
-  const exportProducts = useCallback(() => {
-    const rows = [
-      ["Product", "SKU", "Units sold", "Revenue", "Stock", "Status"],
-      ...dashboard.products.map((p) => [p.name, p.sku, p.sold, p.revenue, p.stock, p.status])
-    ];
-    const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "ecommerce-products.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-  }, [dashboard.products]);
-
-  return (
-    <main className="ec-page">
-      <header className="ec-page-heading">
-        <div>
-          <div className="ec-breadcrumb">Workspace <span>/</span> E-Commerce</div>
-          <h1>Your store at a glance<span>.</span></h1>
-          <p>Understand sales, customers, orders and store performance in one place.</p>
-        </div>
-        <div className="ec-header-actions">
-          {isPreview && <span className="ec-preview-pill"><i /> Preview data</span>}
-          <button className="ec-button ec-button-secondary" onClick={exportProducts}>↓ Export</button>
-          <button className="ec-button ec-button-primary" onClick={refresh} disabled={!onRefresh || refreshing}>
-            <span className={refreshing ? "ec-spin" : ""}>↻</span> {refreshing ? "Refreshing" : "Refresh"}
+        {action && (
+          <button type="button" className="sax-action" onClick={onClick}>
+            {action} <Icon name="arrow" size={15}/>
           </button>
-        </div>
-      </header>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
 
-      <section className="ec-hero">
-        <div className="ec-hero-content">
-          <span className="ec-hero-eyebrow"><i /> NETRYX COMMERCE OVERVIEW</span>
-          <h2>Every order tells<br />a story of <em>growth.</em></h2>
-          <p>See what is happening across your store, discover opportunities and keep your business moving forward.</p>
-          <div className="ec-hero-tags">
-            <span>✦ Sales overview</span>
-            <span>✦ Customer insights</span>
-            <span>✦ Store operations</span>
+export default function Dashboard({ onNavigate }) {
+  const [data, setData] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+
+    const jobs = [
+      ["tenants", getTenants()],
+      ["usage", api("netryx.usage_api.get_usage_overview")],
+      ["billing", api("netryx.billing_api.get_billing_overview")],
+      ["support", api("netryx.super_admin_api.list_support_requests")]
+    ];
+
+    Promise.all(jobs.map(async ([key, promise]) => {
+      try {
+        return [key, await promise];
+      } catch {
+        return [key, null];
+      }
+    })).then(entries => {
+      if (!cancelled) {
+        setData(Object.fromEntries(entries));
+        setLoading(false);
+      }
+    });
+
+    return () => { cancelled = true; };
+  }, [refresh]);
+
+  const go = key => () => onNavigate?.(routes[key]);
+  const { tenants, usage, billing, support } = data;
+
+  const active = tenants?.filter(t => t.status === "Active").length;
+  const pending = tenants?.filter(t => t.status === "Pending").length;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const expiryLimit = new Date(today);
+  expiryLimit.setDate(expiryLimit.getDate() + 30);
+
+  const expiringSoon = tenants?.filter(t => {
+    if (t.status !== "Active" || !t.expiry_date) return false;
+
+    const expiry = new Date(`${t.expiry_date}T00:00:00`);
+    return !Number.isNaN(expiry.getTime()) &&
+      expiry >= today && expiry <= expiryLimit;
+  }).length;
+
+  const open = Array.isArray(support)
+    ? support.filter(r => ["Open", "In Progress"].includes(r.status)).length
+    : null;
+
+  const invoices = Array.isArray(billing?.invoices)
+    ? billing.invoices
+    : null;
+
+  const totals = {};
+  invoices?.forEach(invoice => {
+    const currency = invoice.currency || "INR";
+    totals[currency] = (totals[currency] || 0) + num(invoice.grand_total);
+  });
+
+  const currencies = Object.keys(totals);
+  let revenue = "—";
+
+  if (invoices && !currencies.length) {
+    revenue = "0";
+  } else if (currencies.length === 1) {
+    try {
+      revenue = new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: currencies[0],
+        maximumFractionDigits: 0
+      }).format(totals[currencies[0]]);
+    } catch {
+      revenue = `${currencies[0]} ${fmt(totals[currencies[0]])}`;
+    }
+  } else if (currencies.length > 1) {
+    revenue = `${currencies.length} currencies`;
+  }
+
+  const used = num(usage?.tenant_storage_used_gb);
+  const capacity = num(usage?.max_storage_gb);
+  const percent = capacity > 0 ? Math.round(used / capacity * 100) : 0;
+
+  const plans = {};
+  tenants?.forEach(tenant => {
+    const plan = tenant.plan || "Unassigned";
+    plans[plan] = (plans[plan] || 0) + 1;
+  });
+
+  const colors = [
+    "#f47721", "#eab04b", "#8b82df",
+    "#4ba6ae", "#8b9cb5", "#c56a81"
+  ];
+
+  let angle = 0;
+  const segments = Object.entries(plans).map(([plan, count], index) => {
+    const start = angle;
+    angle += count / (tenants?.length || 1) * 360;
+    return `${colors[index % colors.length]} ${start}deg ${angle}deg`;
+  });
+
+  const unavailable = [tenants, usage, billing, support].some(
+    value => value === null
+  );
+
+  return (
+    <main className="sax-dashboard">
+      <section className="sax-hero">
+        <div className="sax-hero-copy">
+          <div className="sax-eyebrow">
+            <span/> NETRYX CONTROL CENTER
+          </div>
+
+          <h1>
+            One platform.<br/>
+            <span>Complete control.</span>
+          </h1>
+
+          <p>
+            Everything happening across Netryx, from tenant management
+            to platform performance, in one clear view.
+          </p>
+
+          <button
+            type="button"
+            className="sax-hero-button"
+            disabled={loading}
+            onClick={() => setRefresh(value => value + 1)}
+          >
+            <Icon name="refresh" size={16}/>
+            {loading ? "Refreshing…" : "Refresh overview"}
+          </button>
+
+          <div className="sax-hero-tags">
+            <span>✦ Tenant management</span>
+            <span>✦ Platform insights</span>
+            <span>✦ Central operations</span>
           </div>
         </div>
 
-        <div className="ec-hero-visual" aria-hidden="true">
-          <div className="ec-hero-glow" />
-          <div className="ec-orbit ec-orbit-one" />
-          <div className="ec-orbit ec-orbit-two" />
-          <div className="ec-orbit ec-orbit-three" />
-          <div className="ec-hero-core">
-            <span className="ec-core-symbol">N</span>
-            <strong>NETRYX</strong>
-            <small>COMMERCE</small>
+        <div className="sax-hero-art" aria-label="Live platform overview">
+          <div className="sax-orbit sax-orbit-one"/>
+          <div className="sax-orbit sax-orbit-two"/>
+          <div className="sax-orbit sax-orbit-three"/>
+
+          <div className="sax-core">
+            <span className="sax-netryx-logo">
+              <b>N</b>
+              <strong>NETRYX</strong>
+              <small>CONTROL</small>
+            </span>
           </div>
-          <div className="ec-float-card ec-float-top">
-            <span>Today's revenue</span>
-            <strong>{money(dashboard.todayRevenue)}</strong>
-            <small>↗ Store activity</small>
+
+          <div className="sax-rotating-ring">
+            <button
+              type="button"
+              className="sax-rotating-tile sax-tile-tenants"
+              title="Open Tenants"
+              onClick={go("tenants")}
+            >
+              <Icon name="building" size={21}/>
+              <span className="sax-live-info">
+                <small>Active tenants</small>
+                <strong>{active == null ? "Unavailable" : fmt(active)}</strong>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="sax-rotating-tile sax-tile-users"
+              title="Open Usage and Storage"
+              onClick={go("storage")}
+            >
+              <Icon name="users" size={21}/>
+              <span className="sax-live-info">
+                <small>Active users</small>
+                <strong>
+                  {usage?.active_users == null
+                    ? "Unavailable"
+                    : fmt(usage.active_users)}
+                </strong>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="sax-rotating-tile sax-tile-billing"
+              title="Open Billing"
+              onClick={go("billing")}
+            >
+              <Icon name="revenue" size={21}/>
+              <span className="sax-live-info">
+                <small>Billing</small>
+                <strong>{revenue === "—" ? "Unavailable" : revenue}</strong>
+              </span>
+            </button>
           </div>
-          <div className="ec-float-card ec-float-bottom">
-            <span>New orders</span>
-            <strong>{number(dashboard.newOrders)}</strong>
-            <small>Orders received today</small>
-          </div>
-        </div>
-        <div className="ec-hero-bottom">
-          <span>STORE PERFORMANCE</span>
-          <span>One clear view of your business <b>↗</b></span>
         </div>
       </section>
 
-      <section className="ec-section">
-        <div className="ec-section-heading">
-          <div>
-            <span className="ec-eyebrow">PERFORMANCE SNAPSHOT</span>
-            <h2>The numbers that matter</h2>
-          </div>
-          <div className="ec-period-control" aria-label="Select reporting period">
-            {PERIODS.map((item) => (
-              <button key={item} className={period === item ? "active" : ""} onClick={() => setPeriod(item)}>
-                {item}
-              </button>
-            ))}
-          </div>
+      {unavailable && (
+        <div className="sax-warning">
+          Some dashboard data could not be loaded. Use Refresh overview to try again.
         </div>
+      )}
 
-        <div className="ec-kpi-grid">
-          <MetricCard icon="₹" label="Total revenue" value={money(metrics.revenue)} trend={dashboard.revenueGrowth} />
-          <MetricCard icon="↗" label="Total orders" value={number(metrics.orders)} trend={dashboard.orderGrowth} tone="purple" />
-          <MetricCard icon="♙" label="Customers" value={number(dashboard.customers)} note="Customers in your store" tone="blue" />
-          <MetricCard icon="◈" label="Average order value" value={money(dashboard.averageOrder)} note="Average spend per order" tone="green" />
-        </div>
-      </section>
+      <div className="sax-metrics">
+        <Metric
+          label="Pending approvals"
+          value={pending == null ? "—" : fmt(pending)}
+          note="Tenants awaiting activation"
+          icon="alert"
+          onClick={go("tenants")}
+        />
 
-      <section className="ec-section">
-        <div className="ec-section-heading">
-          <div>
-            <span className="ec-eyebrow">STORE INTELLIGENCE</span>
-            <h2>Understand your sales</h2>
-            <p>Track revenue movement and sales activity over your selected period.</p>
-          </div>
-        </div>
+        <Metric
+          label="Subscriptions expiring soon"
+          value={expiringSoon == null ? "—" : fmt(expiringSoon)}
+          note="Active tenants · next 30 days"
+          icon="alert"
+          onClick={go("tenants")}
+        />
 
-        <div className="ec-analytics-grid">
-          <article className="ec-card ec-panel ec-revenue-panel">
-            <PanelHeading
-              eyebrow="REVENUE TREND"
-              title="Revenue over time"
-              description={`Performance across the last ${period.toLowerCase()}.`}
-            />
-            <div className="ec-chart-summary">
-              <strong>{money(metrics.revenue)}</strong>
-              <Trend value={dashboard.revenueGrowth} />
-            </div>
-            <LineChart values={metrics.revenueSeries} labels={["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]} />
-          </article>
+        <Metric
+          label="Open support requests"
+          value={open == null ? "—" : fmt(open)}
+          note="Open or in progress"
+          icon="users"
+          onClick={go("support")}
+        />
 
-          <article className="ec-card ec-panel ec-sales-panel">
-            <PanelHeading
-              eyebrow="ORDER ACTIVITY"
-              title="Sales activity"
-              description="Compare activity across the week."
-            />
-            <div className="ec-chart-summary">
-              <strong>{number(metrics.orders)} <small>orders</small></strong>
-              <span className="ec-chart-caption">Selected period</span>
-            </div>
-            <BarChart values={metrics.salesSeries} labels={dashboard.salesLabels} />
-          </article>
-        </div>
-      </section>
+        <Metric
+          label="Announcements"
+          value="Manage"
+          note="Platform updates and notices"
+          icon="alert"
+          onClick={go("announcements")}
+        />
+      </div>
 
-      <section className="ec-section">
-        <div className="ec-section-heading">
-          <div>
-            <span className="ec-eyebrow">DAILY OPERATIONS</span>
-            <h2>Keep your store moving</h2>
-            <p>A quick view of orders, fulfilment and customer experience.</p>
-          </div>
-        </div>
-
-        <div className="ec-operations-grid">
-          <article className="ec-card ec-panel">
-            <PanelHeading eyebrow="ORDER MANAGEMENT" title="Order status" description="Know what needs attention." />
-            <div className="ec-order-total">
-              <strong>{number(orderTotal)}</strong>
-              <span>Orders in overview</span>
-            </div>
-            <div className="ec-status-list">
-              <StatusRow label="Pending" count={dashboard.pendingOrders} total={orderTotal} tone="orange" />
-              <StatusRow label="Processing" count={dashboard.processingOrders} total={orderTotal} tone="blue" />
-              <StatusRow label="Shipped" count={dashboard.shippedOrders} total={orderTotal} tone="purple" />
-              <StatusRow label="Delivered" count={dashboard.deliveredOrders} total={orderTotal} tone="green" />
-            </div>
-          </article>
-
-          <article className="ec-card ec-panel ec-customer-panel">
-            <PanelHeading eyebrow="CUSTOMER EXPERIENCE" title="Your customers" description="A snapshot of customer engagement." />
-            <div className="ec-customer-highlight">
-              <div className="ec-customer-icon">♙</div>
+      <div className="sax-grid">
+        <Panel
+          title="Subscription mix"
+          subtitle="Tenant distribution by plan"
+          icon="layers"
+          action="Plans"
+          onClick={go("plans")}
+        >
+          <div className="sax-distribution">
+            <div
+              className="sax-donut"
+              style={{
+                background: segments.length
+                  ? `conic-gradient(${segments.join(",")})`
+                  : "var(--sax-track)"
+              }}
+            >
               <div>
-                <strong>{number(dashboard.activeVisitors)}</strong>
-                <span>Active visitors right now</span>
+                <strong>{Object.keys(plans).length}</strong>
+                <small>Plan types</small>
               </div>
             </div>
-            <div className="ec-customer-stats">
-              <div><strong>{number(dashboard.customers)}</strong><span>Total customers</span></div>
-              <div><strong>{number(dashboard.returningCustomers)}</strong><span>Returning customers</span></div>
-              <div><strong>{Number(dashboard.satisfaction).toFixed(1)}<small>/5</small></strong><span>Customer rating</span></div>
-            </div>
-          </article>
 
-          <article className="ec-card ec-panel ec-fulfilment-panel">
-            <PanelHeading eyebrow="BUSINESS HEALTH" title="Store health" description="A few indicators to keep an eye on." />
-            <div className="ec-health-stat">
-              <span>Average fulfilment time</span>
-              <strong>{dashboard.fulfilment} <small>days</small></strong>
-            </div>
-            <div className="ec-health-stat">
-              <span>Profit margin</span>
-              <strong>{dashboard.profit}%</strong>
-            </div>
-            <div className="ec-health-note">
-              <span>✦</span>
-              Keep an eye on pending orders and low-stock products to maintain a smooth customer experience.
-            </div>
-          </article>
-        </div>
-      </section>
+            <div className="sax-legend">
+              {Object.entries(plans).map(([plan, count], index) => (
+                <div key={plan}>
+                  <i style={{ background: colors[index % colors.length] }}/>
+                  <span>{plan}</span>
+                  <b>{count}</b>
+                </div>
+              ))}
 
-      <section className="ec-section">
-        <div className="ec-section-heading">
-          <div>
-            <span className="ec-eyebrow">PRODUCT PERFORMANCE</span>
-            <h2>Products to watch</h2>
-            <p>See which products are selling and which need replenishment.</p>
+              {!Object.keys(plans).length && (
+                <small>
+                  {tenants ? "No plans assigned" : "Unavailable"}
+                </small>
+              )}
+            </div>
           </div>
-          <button className="ec-button ec-button-secondary" onClick={exportProducts}>↓ Export products</button>
-        </div>
+        </Panel>
 
-        <article className="ec-card ec-panel ec-products-panel">
-          <div className="ec-table-wrap">
-            <table className="ec-products-table">
+        <Panel
+          title="Capacity overview"
+          subtitle="Platform storage allocation"
+          icon="storage"
+          action="Usage"
+          onClick={go("storage")}
+        >
+          <div className="sax-capacity">
+            <div className="sax-capacity-top">
+              <strong>{usage && capacity ? `${percent}%` : "—"}</strong>
+              <span>Capacity used</span>
+            </div>
+
+            <div className="sax-progress">
+              <div
+                style={{
+                  width: `${Math.min(100, Math.max(0, percent))}%`
+                }}
+              />
+            </div>
+
+            <div className="sax-capacity-foot">
+              <span>Used</span>
+              <b>{usage ? `${used.toFixed(1)} GB` : "—"}</b>
+            </div>
+
+            <div className="sax-capacity-foot">
+              <span>Available</span>
+              <b>
+                {usage && capacity
+                  ? `${Math.max(0, capacity - used).toFixed(1)} GB`
+                  : "—"}
+              </b>
+            </div>
+          </div>
+        </Panel>
+
+        <Panel
+          title="Recent tenants"
+          subtitle="Latest business registrations"
+          icon="building"
+          action="View all"
+          onClick={go("tenants")}
+          wide
+        >
+          <div className="sax-table-wrap">
+            <table>
               <thead>
-                <tr><th>Product</th><th>SKU</th><th>Units sold</th><th>Revenue</th><th>Stock</th><th>Status</th><th /></tr>
+                <tr>
+                  <th>Business</th>
+                  <th>Plan</th>
+                  <th>Status</th>
+                  <th>Expiry</th>
+                </tr>
               </thead>
+
               <tbody>
-                {dashboard.products.map((product) => (
-                  <tr key={product.sku} onClick={() => setSelectedProduct(selectedProduct?.sku === product.sku ? null : product)}>
-                    <td><strong>{product.name}</strong></td>
-                    <td className="ec-muted">{product.sku}</td>
-                    <td>{number(product.sold)}</td>
-                    <td><strong>{money(product.revenue)}</strong></td>
-                    <td>{number(product.stock)}</td>
-                    <td><span className={`ec-stock-status ${product.status === "In stock" ? "in-stock" : product.status === "Low stock" ? "low-stock" : "out-stock"}`}>{product.status}</span></td>
-                    <td><button className="ec-row-action" aria-label={`View ${product.name}`}>↗</button></td>
+                {tenants?.slice(0, 5).map(tenant => (
+                  <tr key={tenant.name}>
+                    <td>
+                      <strong>{tenant.tenant_name || tenant.name}</strong>
+                    </td>
+                    <td>{tenant.plan || "—"}</td>
+                    <td>
+                      <span className={`sax-status ${String(tenant.status).toLowerCase()}`}>
+                        {tenant.status || "—"}
+                      </span>
+                    </td>
+                    <td>{tenant.expiry_date || "—"}</td>
                   </tr>
                 ))}
+
+                {(!tenants || !tenants.length) && (
+                  <tr>
+                    <td colSpan="4">
+                      {tenants ? "No tenants yet." : "Tenant data unavailable."}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
-          {selectedProduct && (
-            <div className="ec-product-detail">
-              <div><strong>{selectedProduct.name}</strong><span>{selectedProduct.sku} · Product overview</span></div>
-              <div><strong>{number(selectedProduct.sold)}</strong><span>Units sold</span></div>
-              <div><strong>{money(selectedProduct.revenue)}</strong><span>Revenue</span></div>
-              <button onClick={() => setSelectedProduct(null)}>Close</button>
-            </div>
-          )}
-        </article>
-      </section>
-
-      <footer className="ec-dashboard-footer">
-        <span><i /> {isPreview ? "Showing sample dashboard data" : "Connected dashboard data"}</span>
-        <span>Last updated: {lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
-      </footer>
+        </Panel>
+      </div>
     </main>
   );
 }

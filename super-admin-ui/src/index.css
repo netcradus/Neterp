@@ -7616,3 +7616,47 @@ html[data-theme="dark"] .sh-detail-button:not(:disabled) {
   }
 }
 
+
+/* Tenant table hover: maintain readable text in both themes */
+.tenants-page .tenant-table tbody tr:hover,
+.tenants-page .tenant-table tbody tr:hover > td {
+  background-color: #fff0e3 !important;
+  color: #292929 !important;
+}
+
+.tenants-page .tenant-table tbody tr:hover > td {
+  border-color: rgba(253, 112, 4, .22) !important;
+}
+
+html[data-theme="dark"] .tenants-page .tenant-table tbody tr:hover,
+html[data-theme="dark"] .tenants-page .tenant-table tbody tr:hover > td {
+  background-color: #30251e !important;
+  color: #f1f1f1 !important;
+}
+
+html[data-theme="dark"] .tenants-page .tenant-table tbody tr:hover > td {
+  border-color: rgba(253, 112, 4, .3) !important;
+}
+
+
+/* Tenant table hover: maintain readable text in both themes */
+.tenants-page .tenant-table tbody tr:hover,
+.tenants-page .tenant-table tbody tr:hover > td {
+  background-color: #fff0e3 !important;
+  color: #292929 !important;
+}
+
+.tenants-page .tenant-table tbody tr:hover > td {
+  border-color: rgba(253, 112, 4, .22) !important;
+}
+
+html[data-theme="dark"] .tenants-page .tenant-table tbody tr:hover,
+html[data-theme="dark"] .tenants-page .tenant-table tbody tr:hover > td {
+  background-color: #30251e !important;
+  color: #f1f1f1 !important;
+}
+
+html[data-theme="dark"] .tenants-page .tenant-table tbody tr:hover > td {
+  border-color: rgba(253, 112, 4, .3) !important;
+}
+

@@ -1,0 +1,244 @@
+import React, { useState } from "react";
+import "./ECommerceDashboard.css";
+import "./SectorOperations.css";
+
+const config = {
+  "file": "RealEstateDashboard",
+  "sector": "Real Estate",
+  "title": "Property overview",
+  "headline": "Property management.",
+  "accent": "Rental clarity.",
+  "description": "Manage properties, occupancy, leases and maintenance.",
+  "modules": [
+    [
+      "Properties",
+      "⌂",
+      24,
+      "Managed properties",
+      "orange"
+    ],
+    [
+      "Units",
+      "▤",
+      86,
+      "Total units",
+      "blue"
+    ],
+    [
+      "Tenants",
+      "♙",
+      64,
+      "Active tenants",
+      "purple"
+    ],
+    [
+      "Leases",
+      "▧",
+      58,
+      "Active leases",
+      "green"
+    ],
+    [
+      "Maintenance",
+      "⚒",
+      14,
+      "Service requests",
+      "orange"
+    ]
+  ],
+  "hero": [
+    [
+      "Monthly rental income",
+      "₹4,85,000",
+      "Expected rental income"
+    ],
+    [
+      "Occupancy rate",
+      "82%",
+      "Occupied units"
+    ]
+  ],
+  "analytics": "Rental performance",
+  "series": [
+    "Rental income",
+    "Maintenance costs"
+  ],
+  "status": [
+    [
+      "Unit occupancy",
+      [
+        [
+          "Occupied",
+          71
+        ],
+        [
+          "Vacant",
+          10
+        ],
+        [
+          "Maintenance",
+          5
+        ]
+      ]
+    ],
+    [
+      "Lease status",
+      [
+        [
+          "Active",
+          58
+        ],
+        [
+          "Expiring",
+          8
+        ],
+        [
+          "Expired",
+          4
+        ]
+      ]
+    ]
+  ]
+};
+
+export default function RealEstateDashboard({ onNavigate }) {
+  const [period, setPeriod] = useState("30 days");
+  const open = name => onNavigate?.(`sec:${config.sector}:${name}`);
+  const values = period === "7 days" ? [18,32,26,42,35,55,68] :
+    period === "90 days" ? [20,29,25,42,38,56,49,70,64,82,96] :
+    [16,28,22,38,32,48,42,62,55,74,90];
+  const points = factor => values.map((v,i) =>
+    `${20+i*560/(values.length-1)},${180-v*factor}`
+  ).join(" ");
+
+  return (
+    <main className="ec-page sector-operations">
+      <header className="ec-page-heading">
+        <div>
+          <div className="ec-breadcrumb">Workspace <span>/</span> {config.sector}</div>
+          <h1>{config.title}<span>.</span></h1>
+          <p>{config.description}</p>
+        </div>
+        <div className="ec-header-actions">
+          <span className="ec-preview-pill"><i /> Preview data</span>
+        </div>
+      </header>
+
+      <section className="ec-hero ec-hero-orbit">
+        <div className="ec-hero-content">
+          <span className="ec-hero-eyebrow"><i /> NETRYX SECTOR OVERVIEW</span>
+          <h2>{config.headline}<br/><em>{config.accent}</em></h2>
+          <p>{config.description}</p>
+          <div className="ec-hero-tags">
+            {config.modules.slice(0,3).map(m => <span key={m[0]}>✦ {m[0]}</span>)}
+          </div>
+        </div>
+        <div className="ec-hero-visual">
+          <div className="ec-hero-glow"/>
+          <div className="ec-orbit ec-orbit-one"/>
+          <div className="ec-orbit ec-orbit-two"/>
+          <div className="ec-orbit ec-orbit-three"/>
+          <div className="ec-hero-core">
+            <span className="ec-core-symbol">N</span>
+            <strong>NETRYX</strong><small>OPERATIONS</small>
+          </div>
+          {config.hero.map((h,i) => (
+            <div key={h[0]} className={`ec-float-card ${i ? "ec-float-bottom" : "ec-float-top"}`}>
+              <span>{h[0]}</span><strong>{h[1]}</strong><small>{h[2]}</small>
+            </div>
+          ))}
+        </div>
+        <div className="ec-hero-bottom">
+          <span>SECTOR PERFORMANCE</span><span>Connected operations <b>↗</b></span>
+        </div>
+      </section>
+
+      <section className="ec-section">
+        <div className="ec-section-heading">
+          <div><span className="ec-eyebrow">WORKSPACE MODULES</span>
+            <h2>Module overview</h2><p>Open a module to explore its workspace.</p></div>
+        </div>
+        <div className="ec-kpi-grid sector-module-grid">
+          {config.modules.map(m => (
+            <button key={m[0]} type="button"
+              className={`ec-card ec-kpi ec-kpi-${m[4]} ec-clickable sector-module`}
+              onClick={() => open(m[0])}>
+              <div className="ec-kpi-top">
+                <span className="ec-kpi-label">{m[0]}</span>
+                <span className="ec-kpi-icon">{m[1]}</span>
+              </div>
+              <div className="ec-kpi-value">{m[2]}</div>
+              <div className="ec-kpi-bottom"><span className="ec-muted">{m[3]}</span><span>↗</span></div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="ec-section">
+        <div className="ec-section-heading">
+          <div><span className="ec-eyebrow">ANALYTICS</span>
+            <h2>Performance insights</h2><p>Activity and operational status.</p></div>
+          <div className="ec-period-control">
+            {["7 days","30 days","90 days"].map(p => (
+              <button key={p} className={period === p ? "active" : ""}
+                onClick={() => setPeriod(p)}>{p}</button>
+            ))}
+          </div>
+        </div>
+        <div className="ec-analytics-grid sector-analytics">
+          <article className="ec-card ec-panel">
+            <div className="ec-panel-heading"><div>
+              <span className="ec-eyebrow">ACTIVITY</span>
+              <h3>{config.analytics}</h3><p>Sample trend for {period}.</p>
+            </div></div>
+            <svg viewBox="0 0 600 210" width="100%" role="img" aria-label={config.analytics}>
+              {[30,80,130,180].map(y => <line key={y} x1="20" x2="580" y1={y} y2={y}
+                stroke="currentColor" opacity=".12" strokeDasharray="4 5"/>)}
+              <polyline points={points(1.5)} fill="none" stroke="#f47721" strokeWidth="3.5" strokeLinejoin="round"/>
+              <polyline points={points(.9)} fill="none" stroke="#6593e8" strokeWidth="3" strokeLinejoin="round"/>
+            </svg>
+            <div className="sector-legend">
+              <span style={{color:"#f47721"}}>● {config.series[0]}</span>
+              <span style={{color:"#6593e8"}}>● {config.series[1]}</span>
+            </div>
+          </article>
+          <StatusPanel status={config.status[0]} eyebrow="STATUS BREAKDOWN"/>
+        </div>
+      </section>
+
+      <section className="ec-section">
+        <div className="ec-section-heading">
+          <div><span className="ec-eyebrow">OPERATIONS</span><h2>Workflow status</h2></div>
+        </div>
+        <StatusPanel status={config.status[1]} eyebrow="WORKFLOW"/>
+      </section>
+      <footer className="ec-dashboard-footer"><span><i/> Showing sample sector data</span></footer>
+    </main>
+  );
+}
+
+function StatusPanel({ status, eyebrow }) {
+  const total = status[1].reduce((sum, item) => sum + item[1], 0);
+  const tones = ["green", "orange", "purple"];
+  return (
+    <article className="ec-card ec-panel">
+      <div className="ec-panel-heading"><div>
+        <span className="ec-eyebrow">{eyebrow}</span>
+        <h3>{status[0]}</h3><p>Current sample distribution.</p>
+      </div></div>
+      <div className="ec-status-list">
+        {status[1].map(([label,count],i) => (
+          <div className="ec-status-row" key={label}>
+            <div className="ec-status-label">
+              <span><i className={`ec-status-dot ${tones[i]}`}/>{label}</span>
+              <strong>{count}</strong>
+            </div>
+            <div className="ec-status-track">
+              <span className={tones[i]} style={{width:`${total ? count/total*100 : 0}%`}}/>
+            </div>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
