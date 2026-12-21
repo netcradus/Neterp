@@ -1133,6 +1133,55 @@ def _verify_recovered_state(doctype: str, pre_state: dict[str, Any]) -> list[str
 	return mismatches
 
 
+def _validate_restore_version_owner(target_doc, doctype: str, parent_reference: str | None) -> None:
+	"""Validate both immutable version ownership links before using its snapshot."""
+	if target_doc.reference_doctype != doctype:
+		frappe.throw(
+			_("The selected customization version does not belong to this form."),
+			frappe.PermissionError,
+		)
+	if not target_doc.form_customization or parent_reference != doctype:
+		frappe.throw(
+			_("The selected customization version has an invalid form ownership reference."),
+			frappe.PermissionError,
+		)
+	if target_doc.status not in ("Active", "Superseded", "Restored"):
+		frappe.throw(
+			_("Version {0} has status '{1}' and cannot be restored.").format(
+				target_doc.version_number, target_doc.status
+			),
+			frappe.ValidationError,
+		)
+
+
+def _parse_restore_snapshot(target_doc, doctype: str) -> dict[str, Any]:
+	"""Decode and validate the stored snapshot envelope before constructing a write payload."""
+	try:
+		snap = json.loads(target_doc.new_snapshot)
+	except (TypeError, ValueError):
+		frappe.throw(
+			_("The selected customization version contains an invalid snapshot."),
+			CustomizationPersistenceError,
+		)
+	if not isinstance(snap, dict) or snap.get("doctype") not in (None, doctype):
+		frappe.throw(
+			_("The selected customization version contains data for another form."),
+			frappe.PermissionError,
+		)
+	for key in ("tabs", "sections", "overrides", "custom_fields"):
+		if key in snap and not isinstance(snap[key], list):
+			frappe.throw(
+				_("The selected customization version contains an invalid snapshot."),
+				CustomizationPersistenceError,
+			)
+	if "layout" in snap and not isinstance(snap["layout"], dict):
+		frappe.throw(
+			_("The selected customization version contains an invalid snapshot."),
+			CustomizationPersistenceError,
+		)
+	return snap
+
+
 # --- Public Persistence Service Functions ------------------------------------
 
 
@@ -1497,15 +1546,15 @@ def restore_customization_version(
 			frappe.DoesNotExistError,
 		)
 	target_doc = frappe.get_doc(VERSION_DOCTYPE, target_name)
-	if target_doc.status not in ("Active", "Superseded", "Restored"):
-		frappe.throw(
-			_("Version {0} has status '{1}' and cannot be restored.").format(
-				version_number, target_doc.status
-			),
-			frappe.ValidationError,
+	parent_reference = None
+	if target_doc.form_customization:
+		parent_reference = frappe.db.get_value(
+			FORM_CFG_DOCTYPE,
+			target_doc.form_customization,
+			"reference_doctype",
 		)
-
-	snap = json.loads(target_doc.new_snapshot)
+	_validate_restore_version_owner(target_doc, entry.doctype, parent_reference)
+	snap = _parse_restore_snapshot(target_doc, entry.doctype)
 	restore_payload = {
 		"doctype": entry.doctype,
 		"tabs": snap.get("tabs") or [],
