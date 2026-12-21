@@ -12,6 +12,15 @@ import Plans from './pages/Plans'
 import Billing from './pages/Billing'
 import SectorPacks from './pages/SectorPacks'
 import ECommerceDashboard from './pages/ECommerceDashboard'
+import RetailDashboard from './pages/RetailDashboard'
+import FinanceDashboard from './pages/FinanceDashboard'
+import EducationDashboard from './pages/EducationDashboard'
+import HealthcareDashboard from './pages/HealthcareDashboard'
+import RealEstateDashboard from './pages/RealEstateDashboard'
+import InventoryDashboard from './pages/InventoryDashboard'
+import ProcurementDashboard from './pages/ProcurementDashboard'
+import SalesCRMDashboard from './pages/SalesCRMDashboard'
+import BankingDashboard from './pages/BankingDashboard'
 import UsageStorage from './pages/UsageStorage'
 import Backups from './pages/Backups'
 
@@ -67,8 +76,26 @@ export default function App() {
           onSectorChange={setSelectedSector}
         />
 
-        {isSuperAdmin && activePage === 'sec:E-Commerce:Dashboard' ? (
-          <ECommerceDashboard />
+        {isSuperAdmin && activePage === 'sec:Banking & Payments:Dashboard' ? (
+          <BankingDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Sales & CRM:Dashboard' ? (
+          <SalesCRMDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Purchasing & Procurement:Dashboard' ? (
+          <ProcurementDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Inventory & Warehouse:Dashboard' ? (
+          <InventoryDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Real Estate:Dashboard' ? (
+          <RealEstateDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Hospital / Healthcare:Dashboard' ? (
+          <HealthcareDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:School / Education:Dashboard' ? (
+          <EducationDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Finance & Accounting:Dashboard' ? (
+          <FinanceDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Retail:Dashboard' ? (
+          <RetailDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:E-Commerce:Dashboard' ? (
+          <ECommerceDashboard onNavigate={navigate} />
         ) : isSuperAdmin && activePage === 'sa:Dashboard' ? (
           <Dashboard onNavigate={navigate} />
         ) : isSuperAdmin && activePage === 'sa:Tenants' ? (

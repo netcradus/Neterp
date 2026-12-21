@@ -1,0 +1,36 @@
+
+.sector-operations .sector-module-grid {
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+}
+.sector-operations .sector-module {
+  text-align: left;
+  cursor: pointer;
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+.sector-operations .sector-module:hover {
+  transform: translateY(-5px);
+  border-color: #f47721;
+  box-shadow: 0 10px 25px rgba(244,119,33,.16);
+}
+.sector-operations .sector-module .ec-kpi-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sector-operations .sector-module:hover .ec-kpi-icon {
+  transform: scale(1.08);
+}
+.sector-operations .ec-kpi-icon {
+  transition: transform .22s ease;
+}
+.sector-operations .sector-legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+@media(max-width: 600px) {
+  .sector-operations .sector-module-grid {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+}

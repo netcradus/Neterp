@@ -56,9 +56,20 @@ function Trend({ value, label = "vs previous period" }) {
   );
 }
 
-function MetricCard({ icon, label, value, note, trend, tone = "orange" }) {
+function MetricCard({ icon, label, value, note, trend, tone = "orange", onClick }) {
   return (
-    <article className={`ec-card ec-kpi ec-kpi-${tone}`}>
+    <article
+      className={`ec-card ec-kpi ec-kpi-${tone} ec-clickable`}
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
+    >
       <div className="ec-kpi-top">
         <span className="ec-kpi-label">{label}</span>
         <span className="ec-kpi-icon">{icon}</span>
@@ -206,7 +217,7 @@ function StatusRow({ label, count, total, tone }) {
   );
 }
 
-export default function ECommerceDashboard({ data, onRefresh }) {
+export default function ECommerceDashboard({ onNavigate, data, onRefresh }) {
   const [period, setPeriod] = useState("30 days");
   const [refreshing, setRefreshing] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -295,57 +306,70 @@ export default function ECommerceDashboard({ data, onRefresh }) {
         </div>
       </header>
 
-      <section className="ec-hero">
+      <section className="ec-hero ec-hero-orbit">
         <div className="ec-hero-content">
           <span className="ec-hero-eyebrow"><i /> NETRYX COMMERCE OVERVIEW</span>
-          <h2>Every order tells<br />a story of <em>growth.</em></h2>
-          <p>
-            See what is happening across your store, discover opportunities
-            and keep your business moving forward.
-          </p>
+          <h2>Your store.<br />Your <em>growth.</em></h2>
+          <p>One connected view of your products, customers, orders and store performance.</p>
           <div className="ec-hero-tags">
-            <span>✦ Sales overview</span>
-            <span>✦ Customer insights</span>
-            <span>✦ Store operations</span>
+            <span>✦ Products</span>
+            <span>✦ Orders</span>
+            <span>✦ Customers</span>
           </div>
         </div>
-
         <div className="ec-hero-visual" aria-hidden="true">
           <div className="ec-hero-glow" />
           <div className="ec-orbit ec-orbit-one" />
           <div className="ec-orbit ec-orbit-two" />
           <div className="ec-orbit ec-orbit-three" />
-
           <div className="ec-hero-core">
             <span className="ec-core-symbol">N</span>
             <strong>NETRYX</strong>
             <small>COMMERCE</small>
           </div>
-
-          <div className="ec-float-card ec-float-top">
+          <div
+            className="ec-float-card ec-float-top ec-navigable"
+            role="button"
+            tabIndex={0}
+            title="Double-click to open Payments"
+            onDoubleClick={() => onNavigate?.("sec:E-Commerce:Payments")}
+            onKeyDown={e => {
+              if (e.key === "Enter") onNavigate?.("sec:E-Commerce:Payments")
+            }}
+          >
             <span>Today's revenue</span>
             <strong>{money(dashboard.todayRevenue)}</strong>
             <small>↗ Store activity</small>
           </div>
-
-          <div className="ec-float-card ec-float-bottom">
+          <div
+            className="ec-float-card ec-float-bottom ec-navigable"
+            role="button"
+            tabIndex={0}
+            title="Double-click to open Orders"
+            onDoubleClick={() => onNavigate?.("sec:E-Commerce:Orders")}
+            onKeyDown={e => {
+              if (e.key === "Enter") onNavigate?.("sec:E-Commerce:Orders")
+            }}
+          >
             <span>New orders</span>
             <strong>{number(dashboard.newOrders)}</strong>
             <small>Orders received today</small>
           </div>
         </div>
-
         <div className="ec-hero-bottom">
           <span>STORE PERFORMANCE</span>
           <span>One clear view of your business <b>↗</b></span>
         </div>
       </section>
 
+      {/* MODULE DASHBOARD — HERO ABOVE THIS SECTION IS PRESERVED */}
+
       <section className="ec-section">
         <div className="ec-section-heading">
           <div>
-            <span className="ec-eyebrow">PERFORMANCE SNAPSHOT</span>
-            <h2>The numbers that matter</h2>
+            <span className="ec-eyebrow">STORE OVERVIEW</span>
+            <h2>Your business at a glance</h2>
+            <p>Insights across products, customers, payments and returns.</p>
           </div>
 
           <div className="ec-period-control" aria-label="Select reporting period">
@@ -363,39 +387,66 @@ export default function ECommerceDashboard({ data, onRefresh }) {
 
         {!hasPeriodData && !isPreview && (
           <p className="ec-period-note">
-            Period-specific figures are not available from the connected data source.
-            Showing the supplied dashboard totals.
+            Period-specific figures are not available. Showing the supplied dashboard totals.
           </p>
         )}
 
         <div className="ec-kpi-grid">
-          <MetricCard icon="₹" label="Total revenue" value={money(dashboard.revenue)} trend={dashboard.revenueGrowth} />
-          <MetricCard icon="↗" label="Total orders" value={number(dashboard.orders)} trend={dashboard.orderGrowth} tone="purple" />
-          <MetricCard icon="♙" label="Customers" value={number(dashboard.customers)} note="Customers in your store" tone="blue" />
-          <MetricCard icon="◈" label="Average order value" value={money(dashboard.averageOrder)} note="Average spend per order" tone="green" />
+          <MetricCard
+            icon="▦"
+            label="Products"
+            onClick={() => onNavigate?.("sec:E-Commerce:Products")}
+            value={number(products.length)}
+            note="Products in your catalogue"
+            tone="orange"
+          />
+          <MetricCard
+            icon="♙"
+            label="Customers"
+            onClick={() => onNavigate?.("sec:E-Commerce:Customers")}
+            value={number(dashboard.customers)}
+            note="Customers registered in your store"
+            tone="blue"
+          />
+          <MetricCard
+            icon="₹"
+            label="Payment success"
+            onClick={() => onNavigate?.("sec:E-Commerce:Payments")}
+            value={dashboard.paymentSuccessRate != null
+              ? `${Number(dashboard.paymentSuccessRate).toFixed(1)}%`
+              : "—"}
+            note="Successful payment transactions"
+            tone="green"
+          />
+          <MetricCard
+            icon="↩"
+            label="Return rate"
+            onClick={() => onNavigate?.("sec:E-Commerce:Returns")}
+            value={dashboard.returnRate != null
+              ? `${Number(dashboard.returnRate).toFixed(1)}%`
+              : "—"}
+            note="Orders returned by customers"
+            tone="purple"
+          />
         </div>
       </section>
 
       <section className="ec-section">
         <div className="ec-section-heading">
           <div>
-            <span className="ec-eyebrow">STORE INTELLIGENCE</span>
-            <h2>Understand your sales</h2>
-            <p>Track revenue movement and sales activity.</p>
+            <span className="ec-eyebrow">SALES & PAYMENTS</span>
+            <h2>Track your store performance</h2>
+            <p>Understand revenue trends and how customers pay.</p>
           </div>
         </div>
 
         <div className="ec-analytics-grid">
           <article className="ec-card ec-panel ec-revenue-panel">
             <PanelHeading
-              eyebrow="REVENUE TREND"
-              title="Revenue over time"
-              description={`Reporting period: ${period}`}
+              eyebrow="SALES PERFORMANCE"
+              title="Revenue trend"
+              description={`Revenue activity for ${period}`}
             />
-            <div className="ec-chart-summary">
-              <strong>{money(dashboard.revenue)}</strong>
-              {dashboard.revenueGrowth !== undefined && <Trend value={dashboard.revenueGrowth} />}
-            </div>
             <LineChart
               values={dashboard.revenueSeries || []}
               labels={dashboard.revenueLabels || []}
@@ -404,18 +455,22 @@ export default function ECommerceDashboard({ data, onRefresh }) {
 
           <article className="ec-card ec-panel ec-sales-panel">
             <PanelHeading
-              eyebrow="ORDER ACTIVITY"
-              title="Sales activity"
-              description="Compare activity across the week."
+              eyebrow="PAYMENT METHODS"
+              title="Payment activity"
+              description="Transaction volume by payment method."
             />
-            <div className="ec-chart-summary">
-              <strong>{number(dashboard.orders)} <small>orders</small></strong>
-              <span className="ec-chart-caption">Selected period</span>
-            </div>
-            <BarChart
-              values={dashboard.salesSeries || []}
-              labels={dashboard.salesLabels || []}
-            />
+            {dashboard.paymentMethods?.length ? (
+              <BarChart
+                values={dashboard.paymentMethods.map(item => Number(item.transactions || 0))}
+                labels={dashboard.paymentMethods.map(item => item.name)}
+              />
+            ) : (
+              <div className="ec-empty-state">
+                <span>◈</span>
+                <strong>No payment breakdown available</strong>
+                <p>Payment method data will appear when provided by your connected data source.</p>
+              </div>
+            )}
           </article>
         </div>
       </section>
@@ -424,18 +479,18 @@ export default function ECommerceDashboard({ data, onRefresh }) {
         <div className="ec-section-heading">
           <div>
             <span className="ec-eyebrow">DAILY OPERATIONS</span>
-            <h2>Keep your store moving</h2>
-            <p>A quick view of orders, fulfilment and customer experience.</p>
+            <h2>Manage store operations</h2>
+            <p>Monitor orders, returns and inventory that need attention.</p>
           </div>
         </div>
 
         <div className="ec-operations-grid">
           <article className="ec-card ec-panel">
-            <PanelHeading eyebrow="ORDER MANAGEMENT" title="Order status" description="Know what needs attention." />
-            <div className="ec-order-total">
-              <strong>{number(orderTotal)}</strong>
-              <span>Orders in overview</span>
-            </div>
+            <PanelHeading
+              eyebrow="ORDERS"
+              title="Order fulfilment"
+              description="Track orders through each stage."
+            />
             <div className="ec-status-list">
               <StatusRow label="Pending" count={dashboard.pendingOrders || 0} total={orderTotal} tone="orange" />
               <StatusRow label="Processing" count={dashboard.processingOrders || 0} total={orderTotal} tone="blue" />
@@ -445,37 +500,62 @@ export default function ECommerceDashboard({ data, onRefresh }) {
           </article>
 
           <article className="ec-card ec-panel ec-customer-panel">
-            <PanelHeading eyebrow="CUSTOMER EXPERIENCE" title="Your customers" description="A snapshot of customer engagement." />
-            <div className="ec-customer-highlight">
-              <div className="ec-customer-icon">♙</div>
-              <div>
-                <strong>{number(dashboard.activeVisitors)}</strong>
-                <span>Active visitors right now</span>
-              </div>
-            </div>
-            <div className="ec-customer-stats">
-              <div><strong>{number(dashboard.customers)}</strong><span>Total customers</span></div>
-              <div><strong>{number(dashboard.returningCustomers)}</strong><span>Returning customers</span></div>
-              <div>
-                <strong>{Number(dashboard.satisfaction || 0).toFixed(1)}<small>/5</small></strong>
-                <span>Customer rating</span>
-              </div>
+            <PanelHeading
+              eyebrow="RETURNS"
+              title="Returns overview"
+              description="Keep track of customer return requests."
+            />
+            <div className="ec-status-list">
+              <StatusRow
+                label="Pending review"
+                count={dashboard.pendingReturns ?? 0}
+                total={Number(dashboard.pendingReturns || 0) + Number(dashboard.approvedReturns || 0) + Number(dashboard.refundedReturns || 0)}
+                tone="orange"
+              />
+              <StatusRow
+                label="Approved"
+                count={dashboard.approvedReturns ?? 0}
+                total={Number(dashboard.pendingReturns || 0) + Number(dashboard.approvedReturns || 0) + Number(dashboard.refundedReturns || 0)}
+                tone="blue"
+              />
+              <StatusRow
+                label="Refunded"
+                count={dashboard.refundedReturns ?? 0}
+                total={Number(dashboard.pendingReturns || 0) + Number(dashboard.approvedReturns || 0) + Number(dashboard.refundedReturns || 0)}
+                tone="green"
+              />
             </div>
           </article>
 
           <article className="ec-card ec-panel ec-fulfilment-panel">
-            <PanelHeading eyebrow="BUSINESS HEALTH" title="Store health" description="A few indicators to keep an eye on." />
-            <div className="ec-health-stat">
-              <span>Average fulfilment time</span>
-              <strong>{dashboard.fulfilment ?? "—"} <small>days</small></strong>
-            </div>
-            <div className="ec-health-stat">
-              <span>Profit margin</span>
-              <strong>{dashboard.profit ?? "—"}%</strong>
+            <PanelHeading
+              eyebrow="INVENTORY"
+              title="Stock health"
+              description="Identify products that need replenishment."
+            />
+            <div className="ec-status-list">
+              <StatusRow
+                label="In stock"
+                count={products.filter(item => item.status === "In stock").length}
+                total={products.length}
+                tone="green"
+              />
+              <StatusRow
+                label="Low stock"
+                count={products.filter(item => item.status === "Low stock").length}
+                total={products.length}
+                tone="orange"
+              />
+              <StatusRow
+                label="Out of stock"
+                count={products.filter(item => item.status === "Out of stock").length}
+                total={products.length}
+                tone="purple"
+              />
             </div>
             <div className="ec-health-note">
               <span>✦</span>
-              Keep an eye on pending orders and low-stock products to maintain a smooth customer experience.
+              Review low-stock and unavailable products to avoid missed sales.
             </div>
           </article>
         </div>
@@ -484,9 +564,9 @@ export default function ECommerceDashboard({ data, onRefresh }) {
       <section className="ec-section">
         <div className="ec-section-heading">
           <div>
-            <span className="ec-eyebrow">PRODUCT PERFORMANCE</span>
-            <h2>Products to watch</h2>
-            <p>See which products are selling and which need replenishment.</p>
+            <span className="ec-eyebrow">PRODUCT CATALOGUE</span>
+            <h2>Product performance</h2>
+            <p>Review product sales, revenue and available stock.</p>
           </div>
           <button className="ec-button ec-button-secondary" onClick={exportProducts}>
             ↓ Export products
@@ -498,12 +578,17 @@ export default function ECommerceDashboard({ data, onRefresh }) {
             <table className="ec-products-table">
               <thead>
                 <tr>
-                  <th>Product</th><th>SKU</th><th>Units sold</th>
-                  <th>Revenue</th><th>Stock</th><th>Status</th><th />
+                  <th>Product</th>
+                  <th>SKU</th>
+                  <th>Units sold</th>
+                  <th>Revenue</th>
+                  <th>Stock</th>
+                  <th>Status</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
-                {products.map(product => (
+                {products.length ? products.map(product => (
                   <tr
                     key={product.sku}
                     onClick={() => setSelectedProduct(
@@ -525,7 +610,13 @@ export default function ECommerceDashboard({ data, onRefresh }) {
                     </td>
                     <td><span className="ec-row-action">↗</span></td>
                   </tr>
-                ))}
+                )) : (
+                  <tr>
+                    <td colSpan="7" className="ec-muted">
+                      No product data available.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -536,8 +627,14 @@ export default function ECommerceDashboard({ data, onRefresh }) {
                 <strong>{selectedProduct.name}</strong>
                 <span>{selectedProduct.sku} · Product overview</span>
               </div>
-              <div><strong>{number(selectedProduct.sold)}</strong><span>Units sold</span></div>
-              <div><strong>{money(selectedProduct.revenue)}</strong><span>Revenue</span></div>
+              <div>
+                <strong>{number(selectedProduct.sold)}</strong>
+                <span>Units sold</span>
+              </div>
+              <div>
+                <strong>{money(selectedProduct.revenue)}</strong>
+                <span>Revenue</span>
+              </div>
               <button onClick={() => setSelectedProduct(null)}>Close</button>
             </div>
           )}

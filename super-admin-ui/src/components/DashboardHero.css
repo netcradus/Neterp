@@ -1,0 +1,242 @@
+.nx-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 340px;
+  border: 1px solid #ffffff18;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 76% 48%,
+      #a34e242e 0%, transparent 39%),
+    linear-gradient(110deg, #1b202b, #15171d 55%, #181619);
+  color: #f5f6fa;
+  padding: 34px 4.8% 16px;
+  transition: border-color .25s, box-shadow .25s;
+}
+
+.nx-hero:hover {
+  border-color: #fd70044d;
+  box-shadow: 0 8px 30px #00000020;
+}
+
+.nx-hero-content {
+  position: relative;
+  z-index: 2;
+  width: 49%;
+}
+
+.nx-hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #ff9952;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.nx-hero-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff842c;
+  box-shadow: 0 0 12px #ff842c99;
+}
+
+.nx-hero h1 {
+  font-size: clamp(32px, 3.8vw, 54px);
+  line-height: 1.08;
+  letter-spacing: -1.8px;
+  font-weight: 750;
+  color: #f5f6fa;
+  margin: 0 0 15px;
+}
+
+.nx-hero h1 span {
+  color: #ff8839;
+}
+
+.nx-hero-content p {
+  color: #b9bbc5;
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 470px;
+  margin: 0 0 22px;
+}
+
+.nx-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nx-hero-tags span {
+  border: 1px solid #ffffff20;
+  background: #ffffff08;
+  color: #d6d8e0;
+  border-radius: 30px;
+  padding: 6px 12px;
+  font-size: 11px;
+  transition: background .2s, border-color .2s;
+}
+
+.nx-hero-tags span:hover {
+  background: #fd70041c;
+  border-color: #fd700470;
+}
+
+.nx-hero-art {
+  position: absolute;
+  top: 0;
+  right: 3%;
+  width: 46%;
+  height: calc(100% - 45px);
+}
+
+.nx-orbit {
+  position: absolute;
+  top: 50%;
+  left: 52%;
+  width: 210px;
+  height: 210px;
+  border: 1px solid #f6a05a30;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.nx-orbit-two {
+  width: 250px;
+  height: 180px;
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.nx-orbit-three {
+  width: 285px;
+  height: 250px;
+  border-style: dashed;
+  border-color: #f6a05a16;
+  transform: translate(-50%, -50%) rotate(25deg);
+}
+
+.nx-hero-logo {
+  position: absolute;
+  top: 50%;
+  left: 52%;
+  transform: translate(-50%, -50%);
+  width: 116px;
+  height: 116px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid #ff963c88;
+  background: linear-gradient(145deg, #34251f, #17191e);
+  box-shadow: 0 0 38px #ff751b26;
+}
+
+.nx-hero-logo strong {
+  color: #ff8a38;
+  font-size: 43px;
+  line-height: 1;
+  font-weight: 850;
+}
+
+.nx-hero-logo b {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #fff;
+}
+
+.nx-hero-logo small {
+  color: #ff9a54;
+  font-size: 8px;
+  letter-spacing: 1.5px;
+}
+
+.nx-float {
+  position: absolute;
+  z-index: 2;
+  min-width: 140px;
+  padding: 12px 14px;
+  border: 1px solid #ffffff20;
+  border-radius: 12px;
+  background: #20232c;
+  box-shadow: 0 8px 20px #0003;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: transform .25s, border-color .25s;
+}
+
+.nx-float:hover {
+  transform: translateY(-5px);
+  border-color: #ff8839;
+}
+
+.nx-float span {
+  color: #b9bbc5;
+  font-size: 11px;
+}
+
+.nx-float strong {
+  color: #fff;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.nx-float small {
+  color: #e6a06e;
+  font-size: 10px;
+}
+
+.nx-float-0 {
+  top: 20%;
+  right: 0;
+}
+
+.nx-float-1 {
+  top: 57%;
+  left: 0;
+}
+
+.nx-hero-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid #ffffff18;
+  margin-top: 20px;
+  padding-top: 12px;
+  color: #9396a3;
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.nx-hero-footer button {
+  background: transparent;
+  border: 0;
+  color: #ff9952;
+  cursor: pointer;
+  font: inherit;
+}
+
+@media (max-width: 900px) {
+  .nx-hero-content { width: 52%; }
+  .nx-hero-art { right: 2%; width: 43%; }
+  .nx-float { min-width: 105px; padding: 9px; }
+  .nx-orbit-three { width: 210px; height: 210px; }
+}
+
+@media (max-width: 700px) {
+  .nx-hero { padding: 24px 20px 14px; }
+  .nx-hero-content { width: 100%; }
+  .nx-hero-art { display: none; }
+  .nx-hero h1 { font-size: 34px; }
+  .nx-hero-footer { flex-wrap: wrap; }
+}

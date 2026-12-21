@@ -1,0 +1,368 @@
+/* Super Admin — organized dashboard */
+
+.sax-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 24px;
+  max-width: 1800px;
+  margin: 0 auto;
+}
+
+/* Compact hero */
+
+.sax-dashboard .sax-hero {
+  min-height: 300px;
+  padding: 30px 36px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.sax-dashboard .sax-hero h1 {
+  font-size: clamp(30px, 3vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -1.8px;
+}
+
+.sax-dashboard .sax-hero-copy p {
+  max-width: 460px;
+  line-height: 1.6;
+}
+
+.sax-dashboard .sax-hero-tags {
+  margin-top: 16px;
+}
+
+/* Keep hero stable on hover */
+
+.sax-dashboard .sax-hero:hover {
+  transform: none;
+}
+
+.sax-dashboard .sax-rotating-tile:hover {
+  transform: none;
+  box-shadow: 0 8px 20px rgba(0,0,0,.2);
+}
+
+.sax-dashboard .sax-tile-billing:hover {
+  transform: translateX(-50%);
+}
+
+/* Action cards */
+
+.sax-dashboard .sax-metrics {
+  margin: 0;
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.sax-dashboard .sax-metric {
+  min-height: 140px;
+  padding: 18px;
+  border-radius: 16px;
+}
+
+.sax-dashboard .sax-metric-head > span:first-child {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sax-dashboard .sax-metric > strong {
+  font-size: 28px;
+  margin-top: 10px;
+}
+
+.sax-dashboard .sax-metric-foot small {
+  font-size: 11px;
+}
+
+.sax-dashboard .sax-metric:hover {
+  transform: translateY(-4px);
+  border-color: rgba(244,119,33,.45);
+  box-shadow: 0 10px 24px rgba(0,0,0,.12);
+}
+
+.sax-dashboard .sax-metric:hover > strong {
+  color: var(--sax-orange);
+}
+
+/* Analytics layout */
+
+.sax-dashboard .sax-grid {
+  margin: 0;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.sax-dashboard .sax-panel {
+  padding: 22px;
+  border-radius: 16px;
+}
+
+.sax-dashboard .sax-panel-title h2 {
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.sax-dashboard .sax-panel-title p {
+  font-size: 12px;
+}
+
+.sax-dashboard .sax-panel-head {
+  margin-bottom: 20px;
+}
+
+.sax-dashboard .sax-panel:hover {
+  transform: translateY(-3px);
+  border-color: rgba(244,119,33,.3);
+  box-shadow: 0 10px 24px rgba(0,0,0,.09);
+}
+
+.sax-dashboard .sax-action {
+  font-size: 12px;
+}
+
+.sax-dashboard .sax-distribution,
+.sax-dashboard .sax-capacity {
+  min-height: 180px;
+}
+
+.sax-dashboard .sax-legend span,
+.sax-dashboard .sax-legend b,
+.sax-dashboard .sax-capacity-foot,
+.sax-dashboard .sax-capacity-foot b {
+  font-size: 12px;
+}
+
+/* Recent tenants */
+
+.sax-dashboard .sax-wide {
+  grid-column: 1 / -1;
+}
+
+.sax-dashboard .sax-table-wrap th {
+  font-size: 11px;
+  padding: 12px 14px;
+}
+
+.sax-dashboard .sax-table-wrap td {
+  font-size: 13px;
+  padding: 15px 14px;
+}
+
+.sax-dashboard .sax-status {
+  font-size: 11px;
+}
+
+.sax-dashboard .sax-table-wrap tbody tr:hover {
+  transform: none;
+}
+
+.sax-dashboard .sax-warning {
+  margin: 0;
+}
+
+/* Responsive */
+
+@media (max-width: 1200px) {
+  .sax-dashboard .sax-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .sax-dashboard {
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .sax-dashboard .sax-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sax-dashboard .sax-wide {
+    grid-column: auto;
+  }
+
+  .sax-dashboard .sax-hero {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .sax-dashboard .sax-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .sax-dashboard .sax-panel {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sax-dashboard * {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Netryx branding inside the animated orbit */
+.sax-dashboard .sax-core {
+  display: grid;
+  place-items: center;
+}
+
+.sax-netryx-logo {
+  color: #ffffff;
+  font-size: clamp(22px, 2.5vw, 32px);
+  font-weight: 850;
+  letter-spacing: -1.5px;
+  text-shadow: 0 0 20px rgba(244,119,33,.5);
+}
+
+.sax-dashboard .sax-core:hover {
+  transform: none;
+}
+
+.sax-dashboard .sax-orbit-one,
+.sax-dashboard .sax-orbit-two,
+.sax-dashboard .sax-orbit-three {
+  pointer-events: none;
+}
+
+/* Reference-style Netryx orbital hero */
+
+.sax-dashboard .sax-hero-art {
+  position: relative;
+  isolation: isolate;
+  min-height: 270px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(244,119,33,.24) 0%,
+    rgba(244,119,33,.10) 38%,
+    transparent 72%
+  );
+}
+
+.sax-dashboard .sax-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 116px;
+  height: 116px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255,153,79,.65);
+  background: radial-gradient(
+    circle at 50% 35%,
+    #4c2b19,
+    #211812 75%
+  );
+  box-shadow:
+    0 0 35px rgba(244,119,33,.28),
+    inset 0 0 22px rgba(244,119,33,.12);
+  transform: translate(-50%, -50%);
+  z-index: 3;
+}
+
+.sax-dashboard .sax-netryx-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.sax-dashboard .sax-netryx-logo b {
+  color: #ff9348;
+  font-size: 43px;
+  font-weight: 900;
+  letter-spacing: -3px;
+  text-shadow: 0 0 22px rgba(244,119,33,.45);
+}
+
+.sax-dashboard .sax-netryx-logo strong {
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.4px;
+}
+
+.sax-dashboard .sax-netryx-logo small {
+  color: #f6a15f;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+/* Thin orbital rings */
+
+.sax-dashboard .sax-orbit {
+  border: 1px solid rgba(244,119,33,.48);
+  box-shadow: 0 0 12px rgba(244,119,33,.07);
+  pointer-events: none;
+}
+
+.sax-dashboard .sax-orbit-one {
+  width: 210px;
+  height: 210px;
+}
+
+.sax-dashboard .sax-orbit-two {
+  width: 280px;
+  height: 145px;
+  border-color: rgba(255,180,120,.38);
+}
+
+.sax-dashboard .sax-orbit-three {
+  width: 325px;
+  height: 220px;
+  border-style: dashed;
+  border-color: rgba(244,119,33,.25);
+}
+
+/* Floating live metrics */
+
+.sax-dashboard .sax-rotating-tile {
+  background: rgba(24,22,20,.94);
+  border: 1px solid rgba(244,119,33,.30);
+  border-radius: 12px;
+  box-shadow: 0 5px 16px rgba(0,0,0,.22);
+  z-index: 4;
+}
+
+.sax-dashboard .sax-live-info small {
+  color: #c1b7af;
+  font-size: 10px;
+}
+
+.sax-dashboard .sax-live-info strong {
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+/* No distracting hover movement in the hero */
+
+.sax-dashboard .sax-core:hover {
+  transform: translate(-50%, -50%);
+}
+
+.sax-dashboard .sax-rotating-tile:hover {
+  background: rgba(24,22,20,.94);
+  border-color: rgba(244,119,33,.30);
+}
+
+@media (max-width: 480px) {
+  .sax-dashboard .sax-core {
+    width: 95px;
+    height: 95px;
+  }
+
+  .sax-dashboard .sax-netryx-logo b {
+    font-size: 34px;
+  }
+}
