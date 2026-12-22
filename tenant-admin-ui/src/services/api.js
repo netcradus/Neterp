@@ -83,9 +83,26 @@ async function request(method, url, body = null) {
     }
   }
 
-  if (response.status === 401) {
-    window.location.href = `/login?redirect-to=${encodeURIComponent(window.location.pathname)}`
+  const isGuestSessionError =
+    response.status === 401 ||
+    (response.status === 403 &&
+      (url.includes('get_session_context') ||
+        payload?.exc_type === 'AuthenticationError' ||
+        /login required|please log in/i.test(parseFrappeError(payload, ''))))
+
+  if (isGuestSessionError && !window.location.pathname.startsWith('/login')) {
+    const redirectTarget = `${window.location.pathname}${window.location.hash || ''}`
+    window.location.href = `/login?redirect-to=${encodeURIComponent(redirectTarget)}`
     throw new Error('Session expired. Redirecting to login...')
+  }
+
+  if (response.status === 403) {
+    const error = new Error(parseFrappeError(payload, 'You do not have permission to perform this action.'))
+    error.status = 403
+    error.code = 'PERMISSION_DENIED'
+    error.isPermissionDenied = true
+    error.payload = payload
+    throw error
   }
 
   if (!response.ok) {
@@ -142,6 +159,14 @@ export async function uploadBrandingAsset(kind, file) {
   if (response.status === 401) {
     window.location.href = '/login?redirect-to=/tenant'
     throw new Error('Session expired.')
+  }
+  if (response.status === 403) {
+    const error = new Error(parseFrappeError(payload, 'You do not have permission to upload branding assets.'))
+    error.status = 403
+    error.code = 'PERMISSION_DENIED'
+    error.isPermissionDenied = true
+    error.payload = payload
+    throw error
   }
   if (!response.ok) {
     throw new Error(parseFrappeError(payload, `Upload failed (${response.status})`))

@@ -1,19 +1,20 @@
 import frappe
 
+from netryx.tenant_api.guards import require_authenticated_tenant_user
 
-@frappe.whitelist()
-def search_employees(search: str | None = None, limit: int = 20):
+
+@frappe.whitelist(methods=["GET"])
+def search_employees(search: str | None = None, limit: int = 20) -> list[dict]:
     """Return searchable internal employees from the current ERP site."""
 
-    if not frappe.session.user or frappe.session.user == "Guest":
-        frappe.throw("Login required", frappe.PermissionError)
+    ctx = require_authenticated_tenant_user()
 
     try:
         limit = max(1, min(int(limit), 50))
     except (TypeError, ValueError):
         limit = 20
 
-    current_user = frappe.session.user
+    current_user = ctx["user"]
 
     filters = {
         "enabled": 1,

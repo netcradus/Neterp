@@ -33,7 +33,7 @@ MODULE_ACCESS_DOCTYPE = "Netryx User Module Access"
 # installed is shown as unavailable instead of linking to a broken page.
 MODULES: dict[str, dict] = {
 	"Dashboard": {"route": "/tenant#overview", "doctype": None},
-	"Chat": {"route": "/netryx", "doctype": "ChatRoom"},
+	"Chat": {"route": "/desk/chatroom", "doctype": "ChatRoom"},
 	"Email": {"route": "/desk/communication", "doctype": "Communication"},
 	"Calendar": {"route": "/desk/event/view/calendar", "doctype": "Event"},
 	"To Do": {"route": "/desk/todo", "doctype": "ToDo"},
@@ -41,7 +41,7 @@ MODULES: dict[str, dict] = {
 	"Task": {"route": "/desk/task", "doctype": "Task"},
 	"Event": {"route": "/desk/event", "doctype": "Event"},
 	"Files": {"route": "/desk/file", "doctype": "File"},
-	"Workflow & Approvals": {"route": "/tenant#approvals", "doctype": "Workflow Action"},
+	"Workflow & Approvals": {"route": "/tenant#workflows", "doctype": "Workflow Action"},
 	"Reports": {"route": "/tenant#reports", "doctype": None},
 }
 

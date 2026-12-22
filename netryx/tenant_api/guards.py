@@ -43,6 +43,17 @@ ALL_MODULES = (
 	"Reports",
 )
 
+# Explicit minimal baseline allowed only when Netryx Tenant Entitlement exists
+# with status="Not Configured" and no module rows yet. Never grants all modules.
+DEFAULT_UNCONFIGURED_MODULES = (
+	"Dashboard",
+	"To Do",
+	"Calendar",
+	"Files",
+	"Workflow & Approvals",
+	"Reports",
+)
+
 ROLE_LABELS = {
 	"super": "Super admin",
 	"admin": "Admin",
@@ -243,31 +254,57 @@ def list_tenant_user_names(enabled_only: bool = False) -> list[str]:
 
 
 def get_entitlement_snapshot() -> dict:
-	"""Read the tenant's central entitlement mirror safely (returns sensible defaults if unconfigured)."""
+	"""Read the tenant's central entitlement mirror with an explicit fail-closed policy.
+
+	Policy:
+	- DocType missing -> fail-closed (no modules).
+	- Status Suspended / Expired -> fail-closed (no modules).
+	- Explicit module rows present -> strictly those modules.
+	- Status Not Configured with empty module table -> explicit baseline modules only.
+	- Active or any other status with empty module table -> fail-closed (no modules;
+	  never silently grants all modules).
+	"""
 	if not frappe.db.exists("DocType", ENTITLEMENT_DOCTYPE):
 		return {
 			"tenant_id": frappe.local.site,
-			"plan": "Standard",
+			"plan": "Not Configured",
 			"status": "Not Configured",
+			"entitlement_mode": "missing",
 			"start_date": None,
 			"expiry_date": None,
 			"user_limit": 0,
 			"storage_limit_gb": 0.0,
-			"modules": list(ALL_MODULES),
+			"modules": [],
 			"last_synced_at": None,
 		}
 
 	doc = frappe.get_single(ENTITLEMENT_DOCTYPE)
-	modules = [row.module for row in (doc.get("modules") or []) if row.module]
+	status = doc.get("status") or "Not Configured"
+	explicit_modules = [row.module for row in (doc.get("modules") or []) if row.module]
+
+	if status in ("Suspended", "Expired"):
+		effective_modules: list[str] = []
+		entitlement_mode = "restricted"
+	elif explicit_modules:
+		effective_modules = explicit_modules
+		entitlement_mode = "explicit"
+	elif status == "Not Configured":
+		effective_modules = list(DEFAULT_UNCONFIGURED_MODULES)
+		entitlement_mode = "default_unconfigured"
+	else:
+		effective_modules = []
+		entitlement_mode = "empty_restricted"
+
 	return {
 		"tenant_id": doc.get("tenant_id") or frappe.local.site,
 		"plan": doc.get("plan") or "Not Assigned",
-		"status": doc.get("status") or "Not Configured",
+		"status": status,
+		"entitlement_mode": entitlement_mode,
 		"start_date": str(doc.get("start_date")) if doc.get("start_date") else None,
 		"expiry_date": str(doc.get("expiry_date")) if doc.get("expiry_date") else None,
 		"user_limit": int(doc.get("user_limit") or 0),
 		"storage_limit_gb": float(doc.get("storage_limit_gb") or 0.0),
-		"modules": modules or list(ALL_MODULES),
+		"modules": effective_modules,
 		"last_synced_at": str(doc.get("last_synced_at")) if doc.get("last_synced_at") else None,
 	}
 
