@@ -1,0 +1,159 @@
+{
+ "actions": [],
+ "autoname": "field:reference_doctype",
+ "creation": "2026-12-21 14:25:00.000000",
+ "description": "Tenant-level form customization configuration (one logical record per registered DocType). Uses standard Frappe audit fields (owner, creation, modified, modified_by).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "reference_doctype",
+  "enabled",
+  "column_break_meta",
+  "version",
+  "configuration_status",
+  "section_fields",
+  "field_customizations",
+  "section_layout",
+  "tabs_json",
+  "sections_json",
+  "layout_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Reference DocType",
+   "options": "DocType",
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "column_break_meta",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "version",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Version",
+   "read_only": 1
+  },
+  {
+   "default": "Active",
+   "fieldname": "configuration_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Configuration Status",
+   "options": "Active\nDisabled",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_fields",
+   "fieldtype": "Section Break",
+   "label": "Field Customizations"
+  },
+  {
+   "fieldname": "field_customizations",
+   "fieldtype": "Table",
+   "label": "Field Customizations",
+   "options": "Netryx Field Customization"
+  },
+  {
+   "fieldname": "section_layout",
+   "fieldtype": "Section Break",
+   "label": "Layout Metadata"
+  },
+  {
+   "default": "[]",
+   "description": "Validated JSON list of form tabs (key, label, sort_order).",
+   "fieldname": "tabs_json",
+   "fieldtype": "Long Text",
+   "label": "Tabs JSON"
+  },
+  {
+   "default": "[]",
+   "description": "Validated JSON list of form sections (key, label, sort_order, collapsible, tab_key).",
+   "fieldname": "sections_json",
+   "fieldtype": "Long Text",
+   "label": "Sections JSON"
+  },
+  {
+   "default": "{}",
+   "description": "Validated JSON column/placement layout metadata (no executable code).",
+   "fieldname": "layout_json",
+   "fieldtype": "Long Text",
+   "label": "Layout JSON"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 14:25:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Form Customization",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Netryx Tenant Admin",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Netryx Tenant Staff",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Staff",
+   "write": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "reference_doctype,configuration_status",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "reference_doctype",
+ "track_changes": 1
+}

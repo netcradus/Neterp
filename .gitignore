@@ -53,3 +53,12 @@ jspm_packages/
 
 # Aider AI Chat
 .aider*
+
+# Netryx local development (live bench lives inside this repo; never commit it)
+/development/
+/.devcontainer/
+*.sql
+*.sql.gz
+*.tar.gz
+site_config.json
+common_site_config.json
