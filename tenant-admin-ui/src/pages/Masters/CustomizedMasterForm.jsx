@@ -234,9 +234,15 @@ function FieldControl({ field, value, onChange, linkOptions }) {
   } else if (field.fieldtype === 'Link') {
     const opts = linkOptions[field.options] || []
     const cfg = LINK_MASTER_TYPES[field.options]
+    const hasCurrentValue = Boolean(value) && !opts.some((opt) => opt.name === value)
     inputEl = (
       <select {...commonProps} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
         <option value="">None</option>
+        {hasCurrentValue ? (
+          <option value={value}>
+            {field.options === 'Netryx Warehouse' ? `${value} (Inactive)` : value}
+          </option>
+        ) : null}
         {opts.map((opt) => (
           <option key={opt.name} value={opt.name}>
             {cfg ? `${opt[cfg.codeField]} — ${opt[cfg.nameField]}` : opt.name}
@@ -348,6 +354,7 @@ export function CustomizedMasterForm({ schema, form, setForm, onSubmit, onCancel
           const res = await apiGet('netryx.tenant_api.masters.list_masters', {
             master_type: cfg.masterType,
             limit: 100,
+            ...(target === 'Netryx Warehouse' ? { status: 'Active' } : {}),
           })
           return [target, res?.rows || []]
         } catch {

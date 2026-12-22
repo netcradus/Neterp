@@ -21,6 +21,7 @@ const TABS = [
 const CUSTOMIZABLE_DOCTYPES = {
   customer: 'Netryx Customer',
   supplier: 'Netryx Supplier',
+  item: 'Netryx Item',
 }
 
 function emptyForm(type) {
