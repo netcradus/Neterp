@@ -156,9 +156,25 @@ def post_stock_entries(
 		if qty_delta == 0:
 			frappe.throw(_("Stock ledger quantity change cannot be zero."))
 
-		item_meta = frappe.db.get_value(ITEM_DOCTYPE, item, ["is_stock_item", "uom"], as_dict=True)
+		item_meta = frappe.db.get_value(ITEM_DOCTYPE, item, ["is_stock_item", "uom", "status"], as_dict=True)
 		if not item_meta or not int(item_meta.is_stock_item or 0):
 			frappe.throw(_("Item '{0}' is not marked as a stock item.").format(item))
+		if not is_reversal:
+			if item_meta.status != "Active":
+				frappe.throw(
+					_("Cannot post stock entry for {0} Item '{1}'.").format(
+						item_meta.status or "inactive", item
+					),
+					frappe.ValidationError,
+				)
+			wh_status = frappe.db.get_value(WAREHOUSE_DOCTYPE, warehouse, "status")
+			if wh_status != "Active":
+				frappe.throw(
+					_("Cannot post stock entry for {0} Warehouse '{1}'.").format(
+						wh_status or "inactive", warehouse
+					),
+					frappe.ValidationError,
+				)
 
 		dup_filter = {
 			"voucher_doctype": voucher_doctype,

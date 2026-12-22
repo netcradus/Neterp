@@ -21,6 +21,10 @@ from netryx.tenant_api.guards import require_tenant_admin, require_tenant_member
 
 _FORM_CFG_DOCTYPE = "Netryx Form Customization"
 _VERSION_DOCTYPE = "Netryx Customization Version"
+_SLE_DOCTYPE = "Netryx Stock Ledger Entry"
+_STOCK_TRANSFER_DOCTYPE = "Netryx Stock Transfer"
+_STOCK_ADJUSTMENT_DOCTYPE = "Netryx Stock Adjustment"
+_STOCK_LINE_DOCTYPE = "Netryx Stock Line"
 _CUSTOM_FIELD_KEY_RE = re.compile(r"\Acf_[a-z][a-z0-9_]{1,48}\Z")
 _SYSTEM_FIELDS = frozenset({"name", "owner", "creation", "modified", "modified_by", "docstatus", "idx"})
 _TEXT_FIELDTYPES = frozenset({"Data", "Small Text", "Long Text", "Select", "Date", "Datetime", "Link"})
@@ -290,6 +294,207 @@ def _serialize_master_doc(doc, fields: list[str]) -> dict[str, Any]:
 	return data
 
 
+_REGISTERED_MASTER_DOCTYPES = tuple(cfg["doctype"] for cfg in MASTER_CONFIG.values())
+
+
+def _normalize_link_value(value: Any) -> str:
+	if value is None:
+		return ""
+	return str(value).strip()
+
+
+def _validate_link_references(
+	doc,
+	cfg: dict[str, Any],
+	policy: dict[str, Any],
+	*,
+	prev_doc=None,
+) -> None:
+	"""Validate new or changed base and custom Link fields reference Active allowed masters.
+
+	Unchanged references on existing records are skipped so unrelated edits remain
+	possible even if a previously saved linked master has since been deactivated.
+	"""
+	doctype = cfg["doctype"]
+	base_map = get_base_field_map(doctype)
+	overrides = policy.get("overrides") or {}
+	candidates: list[tuple[str, str, str]] = []
+
+	for field in cfg["editable_fields"]:
+		base = base_map.get(field)
+		if not base or base.get("fieldtype") != "Link":
+			continue
+		target_dt = (base.get("options") or "").strip()
+		ov = overrides.get(field)
+		label = ov["label"] if ov and ov.get("label") else (base.get("label") or field)
+		candidates.append((field, target_dt, label))
+
+	for cf in policy.get("custom_fields") or []:
+		if cf.get("fieldtype") != "Link":
+			continue
+		target_dt = (cf.get("options") or "").strip()
+		candidates.append((cf["fieldname"], target_dt, cf.get("label") or cf["fieldname"]))
+
+	for fieldname, target_dt, label in candidates:
+		new_val = _normalize_link_value(doc.get(fieldname))
+		if not new_val:
+			continue
+		if prev_doc is not None and new_val == _normalize_link_value(prev_doc.get(fieldname)):
+			continue
+		if target_dt not in ALLOWED_LINK_TARGETS:
+			frappe.throw(
+				_("Invalid link target '{0}' for {1}.").format(target_dt or "none", label),
+				frappe.ValidationError,
+			)
+		if not frappe.db.exists(target_dt, new_val):
+			frappe.throw(
+				_("{0}: referenced {1} '{2}' does not exist.").format(label, target_dt, new_val),
+				frappe.ValidationError,
+			)
+		target_status = frappe.db.get_value(target_dt, new_val, "status")
+		if target_status != "Active":
+			frappe.throw(
+				_("{0}: referenced {1} '{2}' is {3}. Only Active records can be selected.").format(
+					label, target_dt, new_val, target_status or "unavailable"
+				),
+				frappe.ValidationError,
+			)
+
+
+def _assert_can_deactivate(doctype: str, name: str) -> None:
+	"""Block unsafe transitions to Inactive when active dependencies exist."""
+	if doctype == "Netryx Warehouse":
+		if cint(frappe.db.get_value("Netryx Warehouse", name, "is_default")):
+			frappe.throw(
+				_("Cannot deactivate Warehouse '{0}' because it is marked as the default warehouse.").format(name),
+				frappe.ValidationError,
+			)
+		item_ref = frappe.db.get_value(
+			"Netryx Item",
+			{"default_warehouse": name, "status": "Active"},
+			"name",
+		)
+		if item_ref:
+			frappe.throw(
+				_("Cannot deactivate Warehouse '{0}' because active Item '{1}' uses it as Default Warehouse.").format(
+					name, item_ref
+				),
+				frappe.ValidationError,
+			)
+
+	if doctype in ("Netryx Item", "Netryx Warehouse") and frappe.db.table_exists(_SLE_DOCTYPE):
+		sle_col = "item" if doctype == "Netryx Item" else "warehouse"
+		rows = frappe.db.sql(
+			f"SELECT COALESCE(SUM(qty_delta), 0) FROM `tab{_SLE_DOCTYPE}` WHERE `{sle_col}` = %s",
+			(name,),
+		)
+		balance = flt(rows[0][0] if rows else 0.0, 6)
+		if balance != 0:
+			frappe.throw(
+				_("Cannot deactivate {0} '{1}' because it has a non-zero stock balance ({2}).").format(
+					doctype, name, balance
+				),
+				frappe.ValidationError,
+			)
+
+	if doctype == "Netryx Warehouse" and frappe.db.table_exists(_STOCK_TRANSFER_DOCTYPE):
+		rows = frappe.db.sql(
+			f"SELECT name FROM `tab{_STOCK_TRANSFER_DOCTYPE}` "
+			"WHERE docstatus = 0 AND (from_warehouse = %s OR to_warehouse = %s) LIMIT 1",
+			(name, name),
+		)
+		if rows:
+			frappe.throw(
+				_("Cannot deactivate Warehouse '{0}' because it is referenced by draft Stock Transfer '{1}'.").format(
+					name, rows[0][0]
+				),
+				frappe.ValidationError,
+			)
+
+	if (
+		doctype == "Netryx Item"
+		and frappe.db.table_exists(_STOCK_TRANSFER_DOCTYPE)
+		and frappe.db.table_exists(_STOCK_LINE_DOCTYPE)
+	):
+		rows = frappe.db.sql(
+			f"SELECT t.name FROM `tab{_STOCK_TRANSFER_DOCTYPE}` t "
+			f"INNER JOIN `tab{_STOCK_LINE_DOCTYPE}` l "
+			"ON l.parent = t.name AND l.parenttype = %s AND l.parentfield = 'items' "
+			"WHERE t.docstatus = 0 AND l.item = %s LIMIT 1",
+			(_STOCK_TRANSFER_DOCTYPE, name),
+		)
+		if rows:
+			frappe.throw(
+				_("Cannot deactivate Item '{0}' because it is referenced by draft Stock Transfer '{1}'.").format(
+					name, rows[0][0]
+				),
+				frappe.ValidationError,
+			)
+
+	if doctype == "Netryx Warehouse" and frappe.db.table_exists(_STOCK_ADJUSTMENT_DOCTYPE):
+		rows = frappe.db.sql(
+			f"SELECT name FROM `tab{_STOCK_ADJUSTMENT_DOCTYPE}` "
+			"WHERE docstatus = 0 AND warehouse = %s LIMIT 1",
+			(name,),
+		)
+		if rows:
+			frappe.throw(
+				_("Cannot deactivate Warehouse '{0}' because it is referenced by draft Stock Adjustment '{1}'.").format(
+					name, rows[0][0]
+				),
+				frappe.ValidationError,
+			)
+
+	if (
+		doctype == "Netryx Item"
+		and frappe.db.table_exists(_STOCK_ADJUSTMENT_DOCTYPE)
+		and frappe.db.table_exists(_STOCK_LINE_DOCTYPE)
+	):
+		rows = frappe.db.sql(
+			f"SELECT t.name FROM `tab{_STOCK_ADJUSTMENT_DOCTYPE}` t "
+			f"INNER JOIN `tab{_STOCK_LINE_DOCTYPE}` l "
+			"ON l.parent = t.name AND l.parenttype = %s AND l.parentfield = 'items' "
+			"WHERE t.docstatus = 0 AND l.item = %s LIMIT 1",
+			(_STOCK_ADJUSTMENT_DOCTYPE, name),
+		)
+		if rows:
+			frappe.throw(
+				_("Cannot deactivate Item '{0}' because it is referenced by draft Stock Adjustment '{1}'.").format(
+					name, rows[0][0]
+				),
+				frappe.ValidationError,
+			)
+
+	custom_links = frappe.get_all(
+		"Custom Field",
+		filters={
+			"dt": ["in", list(_REGISTERED_MASTER_DOCTYPES)],
+			"fieldtype": "Link",
+			"options": doctype,
+			"hidden": 0,
+		},
+		fields=["dt", "fieldname", "label"],
+	)
+	for cf in custom_links:
+		source_dt = (cf.get("dt") or "").strip()
+		cf_name = (cf.get("fieldname") or "").strip()
+		if source_dt not in _REGISTERED_MASTER_DOCTYPES or not _CUSTOM_FIELD_KEY_RE.fullmatch(cf_name):
+			continue
+		if not frappe.db.has_column(source_dt, cf_name):
+			continue
+		ref_filters: dict[str, Any] = {cf_name: name, "status": "Active"}
+		if source_dt == doctype:
+			ref_filters["name"] = ["!=", name]
+		ref_name = frappe.db.get_value(source_dt, ref_filters, "name")
+		if ref_name:
+			frappe.throw(
+				_("Cannot deactivate {0} '{1}' because active {2} '{3}' references it via field '{4}'.").format(
+					doctype, name, source_dt, ref_name, cf.get("label") or cf_name
+				),
+				frappe.ValidationError,
+			)
+
+
 @frappe.whitelist(methods=["GET"])
 def list_masters(
 	master_type: str,
@@ -374,9 +579,14 @@ def save_master(
 		if not frappe.db.exists(doctype, name):
 			frappe.throw(_("{0} not found.").format(cfg["label"]), frappe.DoesNotExistError)
 		doc = frappe.get_doc(doctype, name)
+		prev_status = doc.get("status")
+		tracked_fields = set(cfg["editable_fields"]) | {cf["fieldname"] for cf in custom_fields}
+		prev_snapshot = {field: doc.get(field) for field in tracked_fields}
 		action_label = f"{cfg['label']} Updated"
 	else:
 		doc = frappe.new_doc(doctype)
+		prev_status = None
+		prev_snapshot = None
 		action_label = f"{cfg['label']} Created"
 
 	for field in cfg["editable_fields"]:
@@ -432,6 +642,10 @@ def save_master(
 		if cf["reqd"] and not cf["read_only"] and _is_empty_required_value(doc.get(fname), cf["fieldtype"]):
 			frappe.throw(_("{0} is required.").format(cf["label"]), frappe.ValidationError)
 
+	_validate_link_references(doc, cfg, policy, prev_doc=prev_snapshot)
+	if name and prev_status != "Inactive" and doc.get("status") == "Inactive":
+		_assert_can_deactivate(doctype, name)
+
 	if name:
 		doc.save(ignore_permissions=True)
 	else:
@@ -465,6 +679,9 @@ def set_master_status(master_type: str, name: str, status: str) -> dict:
 		frappe.throw(_("Invalid status '{0}' for {1}.").format(clean_status, cfg["label"]))
 
 	doc = frappe.get_doc(doctype, name)
+	prev_status = doc.get("status")
+	if prev_status != "Inactive" and clean_status == "Inactive":
+		_assert_can_deactivate(doctype, name)
 	doc.status = clean_status
 	doc.save(ignore_permissions=True)
 	record_admin_audit(

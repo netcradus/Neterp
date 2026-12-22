@@ -20,6 +20,9 @@ class NetryxWarehouse(Document):
 		if dup:
 			frappe.throw(_("Warehouse code '{0}' is already in use ({1}).").format(self.warehouse_code, dup))
 
+		if self.is_default and getattr(self, "status", None) == "Inactive":
+			frappe.throw(_("An Inactive warehouse cannot be set as the default warehouse."))
+
 		if self.is_default:
 			others = frappe.get_all(
 				"Netryx Warehouse",

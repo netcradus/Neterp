@@ -240,7 +240,7 @@ function FieldControl({ field, value, onChange, linkOptions }) {
         <option value="">None</option>
         {hasCurrentValue ? (
           <option value={value}>
-            {field.options === 'Netryx Warehouse' ? `${value} (Inactive)` : value}
+            {`${value} (Inactive / Unavailable)`}
           </option>
         ) : null}
         {opts.map((opt) => (
@@ -354,7 +354,7 @@ export function CustomizedMasterForm({ schema, form, setForm, onSubmit, onCancel
           const res = await apiGet('netryx.tenant_api.masters.list_masters', {
             master_type: cfg.masterType,
             limit: 100,
-            ...(target === 'Netryx Warehouse' ? { status: 'Active' } : {}),
+            status: 'Active',
           })
           return [target, res?.rows || []]
         } catch {
