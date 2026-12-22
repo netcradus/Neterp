@@ -17,6 +17,12 @@ const TABS = [
   { id: 'warehouse', label: 'Warehouses', codeLabel: 'Warehouse Code', nameLabel: 'Warehouse Name' },
 ]
 
+// Explicit allowlist of master tabs integrated with dynamic Form Customization.
+const CUSTOMIZABLE_DOCTYPES = {
+  customer: 'Netryx Customer',
+  supplier: 'Netryx Supplier',
+}
+
 function emptyForm(type) {
   if (type === 'customer') {
     return {
@@ -50,7 +56,7 @@ export function MastersPage({ notify }) {
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(() => emptyForm('customer'))
   const [saving, setSaving] = useState(false)
-  const [customerSchema, setCustomerSchema] = useState(null)
+  const [activeSchema, setActiveSchema] = useState(null)
   const [schemaLoading, setSchemaLoading] = useState(false)
   const modalRequestId = useRef(0)
 
@@ -99,12 +105,14 @@ export function MastersPage({ notify }) {
 
   const openCreate = async () => {
     const reqId = ++modalRequestId.current
+    const targetTab = tab
+    const targetDoctype = CUSTOMIZABLE_DOCTYPES[targetTab]
     setEditing(null)
-    setForm(emptyForm(tab))
-    setCustomerSchema(null)
+    setForm(emptyForm(targetTab))
+    setActiveSchema(null)
     setModalOpen(true)
 
-    if (tab !== 'customer') {
+    if (!targetDoctype) {
       setSchemaLoading(false)
       return
     }
@@ -112,16 +120,16 @@ export function MastersPage({ notify }) {
     setSchemaLoading(true)
     try {
       const customization = await apiGet('netryx.customization.api.get_form_customization', {
-        doctype: 'Netryx Customer',
+        doctype: targetDoctype,
       })
       if (reqId !== modalRequestId.current) return
       const schema = buildEffectiveFormSchema(customization)
-      setCustomerSchema(schema)
-      setForm(buildDefaultFormValues(schema, emptyForm('customer')))
+      setActiveSchema(schema)
+      setForm(buildDefaultFormValues(schema, emptyForm(targetTab)))
     } catch {
       if (reqId !== modalRequestId.current) return
-      setCustomerSchema(null)
-      setForm(emptyForm('customer'))
+      setActiveSchema(null)
+      setForm(emptyForm(targetTab))
     } finally {
       if (reqId === modalRequestId.current) setSchemaLoading(false)
     }
@@ -129,12 +137,14 @@ export function MastersPage({ notify }) {
 
   const openEdit = async (row) => {
     const reqId = ++modalRequestId.current
+    const targetTab = tab
+    const targetDoctype = CUSTOMIZABLE_DOCTYPES[targetTab]
     setEditing(row)
-    setForm({ ...emptyForm(tab), ...row })
-    setCustomerSchema(null)
+    setForm({ ...emptyForm(targetTab), ...row })
+    setActiveSchema(null)
     setModalOpen(true)
 
-    if (tab !== 'customer') {
+    if (!targetDoctype) {
       setSchemaLoading(false)
       return
     }
@@ -142,18 +152,18 @@ export function MastersPage({ notify }) {
     setSchemaLoading(true)
     try {
       const [custRes, docRes] = await Promise.allSettled([
-        apiGet('netryx.customization.api.get_form_customization', { doctype: 'Netryx Customer' }),
-        apiGet('netryx.tenant_api.masters.get_master', { master_type: 'customer', name: row.name }),
+        apiGet('netryx.customization.api.get_form_customization', { doctype: targetDoctype }),
+        apiGet('netryx.tenant_api.masters.get_master', { master_type: targetTab, name: row.name }),
       ])
       if (reqId !== modalRequestId.current) return
       const schema = custRes.status === 'fulfilled' ? buildEffectiveFormSchema(custRes.value) : null
       const freshDoc = docRes.status === 'fulfilled' && docRes.value ? docRes.value : row
-      setCustomerSchema(schema)
-      setForm({ ...buildDefaultFormValues(schema, emptyForm('customer')), ...freshDoc })
+      setActiveSchema(schema)
+      setForm({ ...buildDefaultFormValues(schema, emptyForm(targetTab)), ...freshDoc })
     } catch {
       if (reqId !== modalRequestId.current) return
-      setCustomerSchema(null)
-      setForm({ ...emptyForm('customer'), ...row })
+      setActiveSchema(null)
+      setForm({ ...emptyForm(targetTab), ...row })
     } finally {
       if (reqId === modalRequestId.current) setSchemaLoading(false)
     }
@@ -345,17 +355,17 @@ export function MastersPage({ notify }) {
         title={editing ? `Edit ${meta.label.slice(0, -1)}: ${editing.name}` : `New ${meta.label.slice(0, -1)}`}
         wide
       >
-        {tab === 'customer' && schemaLoading ? (
+        {CUSTOMIZABLE_DOCTYPES[tab] && schemaLoading ? (
           <div className="nx-loading-box">Loading form configuration...</div>
-        ) : tab === 'customer' && customerSchema ? (
+        ) : CUSTOMIZABLE_DOCTYPES[tab] && activeSchema ? (
           <CustomizedMasterForm
-            schema={customerSchema}
+            schema={activeSchema}
             form={form}
             setForm={setForm}
             onSubmit={handleSubmit}
             onCancel={closeModal}
             saving={saving}
-            submitLabel={editing ? 'Save Changes' : 'Create Customer'}
+            submitLabel={editing ? 'Save Changes' : `Create ${meta.label.slice(0, -1)}`}
             notify={notify}
           />
         ) : (
