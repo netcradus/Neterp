@@ -22,6 +22,7 @@ const CUSTOMIZABLE_DOCTYPES = {
   customer: 'Netryx Customer',
   supplier: 'Netryx Supplier',
   item: 'Netryx Item',
+  warehouse: 'Netryx Warehouse',
 }
 
 function emptyForm(type) {
