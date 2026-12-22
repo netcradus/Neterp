@@ -1,0 +1,216 @@
+{
+ "actions": [],
+ "autoname": "format:SLE-{YYYY}-{######}",
+ "creation": "2026-12-21 13:25:00.000000",
+ "description": "Immutable append-only stock movement ledger. Single source of truth for stock balances.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "posting_datetime",
+  "item",
+  "warehouse",
+  "uom",
+  "column_break_sle",
+  "voucher_doctype",
+  "voucher_name",
+  "voucher_detail_no",
+  "section_qty",
+  "qty_delta",
+  "balance_qty_after",
+  "column_break_val",
+  "valuation_rate",
+  "stock_value_delta",
+  "section_rev",
+  "is_reversal",
+  "reversal_of",
+  "posted_by",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "posting_datetime",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Posting Datetime",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Item",
+   "options": "Netryx Item",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Warehouse",
+   "options": "Netryx Warehouse",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Data",
+   "label": "UOM",
+   "length": 30
+  },
+  {
+   "fieldname": "column_break_sle",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "voucher_doctype",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Voucher Type",
+   "options": "DocType",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "voucher_name",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Voucher Name",
+   "options": "voucher_doctype",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "voucher_detail_no",
+   "fieldtype": "Data",
+   "label": "Voucher Line Ref",
+   "length": 140
+  },
+  {
+   "fieldname": "section_qty",
+   "fieldtype": "Section Break",
+   "label": "Quantity & Valuation"
+  },
+  {
+   "fieldname": "qty_delta",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Qty Change",
+   "reqd": 1
+  },
+  {
+   "fieldname": "balance_qty_after",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Balance Qty After",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_val",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "valuation_rate",
+   "fieldtype": "Float",
+   "label": "Valuation Rate"
+  },
+  {
+   "default": "0",
+   "fieldname": "stock_value_delta",
+   "fieldtype": "Float",
+   "label": "Stock Value Change"
+  },
+  {
+   "fieldname": "section_rev",
+   "fieldtype": "Section Break",
+   "label": "Audit & Reversal"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_reversal",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Is Reversal",
+   "search_index": 1
+  },
+  {
+   "fieldname": "reversal_of",
+   "fieldtype": "Link",
+   "label": "Reversal Of",
+   "options": "Netryx Stock Ledger Entry"
+  },
+  {
+   "fieldname": "posted_by",
+   "fieldtype": "Link",
+   "label": "Posted By",
+   "options": "User"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 13:25:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Stock Ledger Entry",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Netryx Tenant Admin",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Netryx Tenant Staff",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Staff",
+   "write": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "item,warehouse,voucher_doctype,voucher_name",
+ "sort_field": "posting_datetime",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

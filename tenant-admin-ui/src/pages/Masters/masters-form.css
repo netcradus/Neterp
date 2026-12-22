@@ -1,0 +1,63 @@
+.nx-cmf-tabs {
+  margin-bottom: 14px;
+  overflow-x: auto;
+}
+
+.nx-cmf-section {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--nx-line);
+}
+
+.nx-cmf-section:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+.nx-cmf-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--nx-ink);
+  letter-spacing: 0.01em;
+}
+
+.nx-cmf-empty-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--nx-muted);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--nx-input-bg);
+}
+
+.nx-cmf-field-full {
+  grid-column: 1 / -1;
+}
+
+.nx-cmf-help {
+  display: block;
+  font-size: 11px;
+  color: var(--nx-muted);
+  font-weight: 400;
+}
+
+.nx-cmf-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--nx-muted);
+  background: var(--nx-input-bg);
+  border-radius: 999px;
+  padding: 3px 9px;
+  margin-bottom: 10px;
+}
+
+.nx-cmf-field textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 68px;
+}

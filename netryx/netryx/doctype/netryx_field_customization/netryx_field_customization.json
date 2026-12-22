@@ -1,0 +1,134 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 14:25:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "fieldname",
+  "is_custom_field",
+  "custom_fieldtype",
+  "custom_label",
+  "is_active",
+  "hidden",
+  "mandatory",
+  "read_only",
+  "default_value",
+  "display_order",
+  "insert_after",
+  "section_key",
+  "tab_key",
+  "select_options",
+  "help_text"
+ ],
+ "fields": [
+  {
+   "fieldname": "fieldname",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Fieldname",
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_custom_field",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Is Custom Field"
+  },
+  {
+   "fieldname": "custom_fieldtype",
+   "fieldtype": "Select",
+   "label": "Custom Field Type",
+   "options": "\nData\nSmall Text\nLong Text\nInt\nFloat\nCurrency\nDate\nDatetime\nCheck\nSelect\nLink"
+  },
+  {
+   "fieldname": "custom_label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Custom Label",
+   "length": 80
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Active"
+  },
+  {
+   "default": "0",
+   "fieldname": "hidden",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Hidden"
+  },
+  {
+   "default": "0",
+   "fieldname": "mandatory",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Mandatory"
+  },
+  {
+   "default": "0",
+   "fieldname": "read_only",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Read Only"
+  },
+  {
+   "fieldname": "default_value",
+   "fieldtype": "Data",
+   "label": "Default Value",
+   "length": 200
+  },
+  {
+   "default": "0",
+   "fieldname": "display_order",
+   "fieldtype": "Int",
+   "label": "Field Order"
+  },
+  {
+   "fieldname": "insert_after",
+   "fieldtype": "Data",
+   "label": "Insert After",
+   "length": 140
+  },
+  {
+   "fieldname": "section_key",
+   "fieldtype": "Data",
+   "label": "Section Key",
+   "length": 60
+  },
+  {
+   "fieldname": "tab_key",
+   "fieldtype": "Data",
+   "label": "Tab Key",
+   "length": 60
+  },
+  {
+   "fieldname": "select_options",
+   "fieldtype": "Small Text",
+   "label": "Select Options / Link Target"
+  },
+  {
+   "fieldname": "help_text",
+   "fieldtype": "Data",
+   "label": "Help Text",
+   "length": 240
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-21 14:25:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Field Customization",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
