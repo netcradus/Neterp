@@ -17,10 +17,15 @@ def record_admin_audit(
 	target: str | None = None,
 	reference_doctype: str | None = None,
 	reference_name: str | None = None,
-) -> None:
-	"""Persist an immutable audit entry in MariaDB Comment table for Tenant Admin actions."""
+) -> bool:
+	"""Persist an immutable audit entry in MariaDB Comment table for Tenant Admin actions.
+
+	Returns ``True`` when persisted and ``False`` when writing failed. Failures are
+	logged via ``frappe.log_error`` so audit defects are never silent while keeping
+	caller transaction rollback semantics safe.
+	"""
 	if not frappe.db.table_exists("Comment"):
-		return
+		return False
 
 	ref_dt = reference_doctype or (PROFILE_DOCTYPE if frappe.db.exists("DocType", PROFILE_DOCTYPE) else "User")
 	ref_name = reference_name or (PROFILE_DOCTYPE if ref_dt == PROFILE_DOCTYPE else frappe.session.user)
@@ -48,8 +53,13 @@ def record_admin_audit(
 			"comment_email": frappe.session.user,
 			"content": json.dumps(payload),
 		}).insert(ignore_permissions=True)
+		return True
 	except Exception:
-		pass
+		frappe.log_error(
+			frappe.get_traceback(),
+			f"Netryx Admin Audit Write Failed ({category}: {action})",
+		)
+		return False
 	finally:
 		frappe.flags.netryx_audit_write = prev_flag
 
