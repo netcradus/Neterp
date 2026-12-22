@@ -3,7 +3,21 @@
 import frappe
 
 from netryx.tenant_api.audit import AUDIT_SUBJECT_PREFIX, parse_audit_comment
+from netryx.tenant_api.activity_policy import tenant_visible_actor
 from netryx.tenant_api.guards import PROFILE_DOCTYPE, list_tenant_user_names, require_tenant_admin
+
+ACTIVITY_CATEGORIES = (
+	"All",
+	"Users",
+	"Roles",
+	"Applications",
+	"Workflows",
+	"Settings",
+	"Branding",
+	"Notifications",
+	"Authentication",
+	"Activity",
+)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -25,6 +39,13 @@ def get_activity_logs(
 
 	tenant_users = list_tenant_user_names(enabled_only=False)
 	tenant_user_set = set(tenant_users)
+	if clean_user and clean_user not in tenant_user_set:
+		return {
+			"events": [],
+			"total": 0,
+			"categories": list(ACTIVITY_CATEGORIES),
+			"users": sorted(tenant_users),
+		}
 	events: list[dict] = []
 
 	# 1. Immutable Netryx Admin Audit trail stored in Comment.
@@ -38,6 +59,8 @@ def get_activity_logs(
 		)
 		for row in comments:
 			ev = parse_audit_comment(row)
+			if tenant_visible_actor(ev["actor"], tenant_user_set) is None:
+				continue
 			if clean_user and ev["actor"] != clean_user:
 				continue
 			events.append(ev)
@@ -67,7 +90,9 @@ def get_activity_logs(
 			limit=60,
 		)
 		for row in logs:
-			actor = row.actor if row.actor in tenant_user_set else (row.actor or "Workflow Engine")
+			actor = tenant_visible_actor(row.actor, tenant_user_set, fallback="Workflow Engine")
+			if actor is None:
+				continue
 			ref = f"{row.reference_doctype} {row.reference_name}".strip() if row.reference_name else (row.workflow_name or "Workflow")
 			detail_parts = [ref]
 			if row.stage_name:
@@ -171,17 +196,6 @@ def get_activity_logs(
 	return {
 		"events": paged,
 		"total": total,
-		"categories": [
-			"All",
-			"Users",
-			"Roles",
-			"Applications",
-			"Workflows",
-			"Settings",
-			"Branding",
-			"Notifications",
-			"Authentication",
-			"Activity",
-		],
+		"categories": list(ACTIVITY_CATEGORIES),
 		"users": sorted(tenant_users),
 	}
