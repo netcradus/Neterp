@@ -9,6 +9,7 @@ from typing import Any
 import frappe
 from frappe import _
 
+from netryx.customization.field_validation import get_validation_registry_metadata
 from netryx.customization.persistence import (
 	CustomizationPersistenceError,
 	get_customization_history as _get_customization_history,
@@ -16,6 +17,7 @@ from netryx.customization.persistence import (
 	restore_customization_version as _restore_customization_version,
 	save_form_customization as _save_form_customization,
 )
+from netryx.customization.schema import require_customization_reader
 
 _SAFE_FRAPPE_ERRORS = (
 	frappe.ValidationError,
@@ -72,6 +74,16 @@ def _integer_argument(value: Any, name: str, *, minimum: int) -> int:
 	if result < minimum:
 		frappe.throw(_("{0} must be at least {1}.").format(name, minimum), frappe.ValidationError)
 	return result
+
+
+@frappe.whitelist(methods=["GET"])
+def get_validation_registry() -> dict[str, Any]:
+	"""Return read-only international validation types, countries, and fallback options."""
+	def _read():
+		require_customization_reader()
+		return get_validation_registry_metadata()
+
+	return _invoke_service(_read)
 
 
 @frappe.whitelist(methods=["GET"])

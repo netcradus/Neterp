@@ -16,6 +16,20 @@ export function getBootContext() {
   return null
 }
 
+function stripHtmlToText(value) {
+  return String(value ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 function parseFrappeError(payload, fallback) {
   if (!payload) return fallback
   if (payload._server_messages) {
@@ -23,7 +37,7 @@ function parseFrappeError(payload, fallback) {
       const msgs = JSON.parse(payload._server_messages)
       if (Array.isArray(msgs) && msgs.length) {
         const first = typeof msgs[0] === 'string' ? JSON.parse(msgs[0]) : msgs[0]
-        if (first && first.message) return first.message
+        if (first && first.message) return stripHtmlToText(first.message) || fallback
       }
     } catch {
       // Ignore parse errors and fall back
@@ -31,7 +45,7 @@ function parseFrappeError(payload, fallback) {
   }
   if (payload.exception) {
     const parts = String(payload.exception).split(':')
-    if (parts.length > 1) return parts.slice(1).join(':').trim()
+    if (parts.length > 1) return stripHtmlToText(parts.slice(1).join(':')) || fallback
   }
   return fallback
 }

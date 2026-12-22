@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EmptyState } from '../../components/EmptyState'
 import { Icon } from '../../components/Icons'
 import { Modal } from '../../components/Modal'
@@ -6,6 +6,7 @@ import { Pagination } from '../../components/Pagination'
 import { StatusBadge } from '../../components/StatusBadge'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { apiGet, apiPost } from '../../services/api'
+import { CustomizedMasterForm, buildDefaultFormValues, buildEffectiveFormSchema } from './CustomizedMasterForm'
 
 const PAGE_LENGTH = 15
 
@@ -49,6 +50,9 @@ export function MastersPage({ notify }) {
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(() => emptyForm('customer'))
   const [saving, setSaving] = useState(false)
+  const [customerSchema, setCustomerSchema] = useState(null)
+  const [schemaLoading, setSchemaLoading] = useState(false)
+  const modalRequestId = useRef(0)
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -87,26 +91,82 @@ export function MastersPage({ notify }) {
     setPage(1)
   }
 
-  const openCreate = () => {
+  const closeModal = () => {
+    modalRequestId.current += 1
+    setModalOpen(false)
+    setSchemaLoading(false)
+  }
+
+  const openCreate = async () => {
+    const reqId = ++modalRequestId.current
     setEditing(null)
     setForm(emptyForm(tab))
+    setCustomerSchema(null)
     setModalOpen(true)
+
+    if (tab !== 'customer') {
+      setSchemaLoading(false)
+      return
+    }
+
+    setSchemaLoading(true)
+    try {
+      const customization = await apiGet('netryx.customization.api.get_form_customization', {
+        doctype: 'Netryx Customer',
+      })
+      if (reqId !== modalRequestId.current) return
+      const schema = buildEffectiveFormSchema(customization)
+      setCustomerSchema(schema)
+      setForm(buildDefaultFormValues(schema, emptyForm('customer')))
+    } catch {
+      if (reqId !== modalRequestId.current) return
+      setCustomerSchema(null)
+      setForm(emptyForm('customer'))
+    } finally {
+      if (reqId === modalRequestId.current) setSchemaLoading(false)
+    }
   }
 
-  const openEdit = (row) => {
+  const openEdit = async (row) => {
+    const reqId = ++modalRequestId.current
     setEditing(row)
     setForm({ ...emptyForm(tab), ...row })
+    setCustomerSchema(null)
     setModalOpen(true)
+
+    if (tab !== 'customer') {
+      setSchemaLoading(false)
+      return
+    }
+
+    setSchemaLoading(true)
+    try {
+      const [custRes, docRes] = await Promise.allSettled([
+        apiGet('netryx.customization.api.get_form_customization', { doctype: 'Netryx Customer' }),
+        apiGet('netryx.tenant_api.masters.get_master', { master_type: 'customer', name: row.name }),
+      ])
+      if (reqId !== modalRequestId.current) return
+      const schema = custRes.status === 'fulfilled' ? buildEffectiveFormSchema(custRes.value) : null
+      const freshDoc = docRes.status === 'fulfilled' && docRes.value ? docRes.value : row
+      setCustomerSchema(schema)
+      setForm({ ...buildDefaultFormValues(schema, emptyForm('customer')), ...freshDoc })
+    } catch {
+      if (reqId !== modalRequestId.current) return
+      setCustomerSchema(null)
+      setForm({ ...emptyForm('customer'), ...row })
+    } finally {
+      if (reqId === modalRequestId.current) setSchemaLoading(false)
+    }
   }
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, overrideForm) => {
     e.preventDefault()
     setSaving(true)
     try {
       await apiPost('netryx.tenant_api.masters.save_master', {
         master_type: tab,
         name: editing?.name || null,
-        data: form,
+        data: overrideForm || form,
       })
       notify(`${meta.label.slice(0, -1)} ${editing ? 'updated' : 'created'} successfully.`, 'success')
       setModalOpen(false)
@@ -281,10 +341,24 @@ export function MastersPage({ notify }) {
 
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeModal}
         title={editing ? `Edit ${meta.label.slice(0, -1)}: ${editing.name}` : `New ${meta.label.slice(0, -1)}`}
         wide
       >
+        {tab === 'customer' && schemaLoading ? (
+          <div className="nx-loading-box">Loading form configuration...</div>
+        ) : tab === 'customer' && customerSchema ? (
+          <CustomizedMasterForm
+            schema={customerSchema}
+            form={form}
+            setForm={setForm}
+            onSubmit={handleSubmit}
+            onCancel={closeModal}
+            saving={saving}
+            submitLabel={editing ? 'Save Changes' : 'Create Customer'}
+            notify={notify}
+          />
+        ) : (
         <form onSubmit={handleSubmit} className="nx-form">
           <div className="nx-form-grid">
             <label className="nx-field">
@@ -422,12 +496,13 @@ export function MastersPage({ notify }) {
           </div>
 
           <div className="nx-modal-foot">
-            <button type="button" className="nx-btn" onClick={() => setModalOpen(false)}>Cancel</button>
+            <button type="button" className="nx-btn" onClick={closeModal}>Cancel</button>
             <button type="submit" className="nx-btn nx-btn-primary" disabled={saving}>
               {saving ? 'Saving...' : editing ? 'Save Changes' : `Create ${meta.label.slice(0, -1)}`}
             </button>
           </div>
         </form>
+        )}
       </Modal>
     </div>
   )

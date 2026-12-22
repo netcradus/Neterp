@@ -26,6 +26,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, now_datetime
 
+from netryx.customization.field_validation import build_validation_descriptor
 from netryx.customization.metadata_policy import (
 	CUSTOM_FIELD_REMOVAL_POLICY,
 	assert_allowed_property_setter,
@@ -34,6 +35,7 @@ from netryx.customization.metadata_policy import (
 )
 from netryx.customization.schema import (
 	get_base_field_map,
+	get_base_field_metadata,
 	get_form_entry,
 	_load_doctype_json,
 	require_customization_admin,
@@ -344,24 +346,87 @@ def _doc_to_config_dict(cfg_doc) -> dict[str, Any]:
 
 
 def get_form_customization(doctype: str) -> dict[str, Any]:
-	"""Read current persisted configuration for a registered DocType (Tenant Member+)."""
-	require_customization_reader()
+	"""Read current config, registered base fields, and the active editable payload."""
+	reader = require_customization_reader()
+	can_manage = reader.get("role_mode") in ("admin", "super")
 	entry = get_form_entry(doctype)
-	if not frappe.db.exists(FORM_CFG_DOCTYPE, entry.doctype):
+	available_fields = get_base_field_metadata(entry.doctype)
+	form_storage_available = frappe.db.table_exists(FORM_CFG_DOCTYPE)
+	version_storage_available = frappe.db.table_exists(VERSION_DOCTYPE)
+	storage_available = form_storage_available and version_storage_available
+	if not form_storage_available or not frappe.db.exists(FORM_CFG_DOCTYPE, entry.doctype):
 		return {
 			"doctype": entry.doctype,
 			"exists": False,
+			"storage_available": storage_available,
 			"version": 0,
 			"enabled": 0,
-			"configuration_status": "Disabled",
+			"configuration_status": "Not Configured" if storage_available else "Unavailable",
 			"tabs": [],
 			"sections": [],
 			"layout": {},
 			"field_customizations": [],
+			"available_fields": available_fields,
+			"edit_payload": {
+				"doctype": entry.doctype,
+				"tabs": [],
+				"sections": [],
+				"overrides": [],
+				"custom_fields": [],
+				"layout": {},
+			} if can_manage else None,
 			"removal_policy": CUSTOM_FIELD_REMOVAL_POLICY,
 		}
 	cfg_doc = frappe.get_doc(FORM_CFG_DOCTYPE, entry.doctype)
 	data = _doc_to_config_dict(cfg_doc)
+	data["available_fields"] = available_fields
+	data["storage_available"] = storage_available
+	active_version = _get_latest_active_version_doc(entry.doctype) if version_storage_available else None
+	has_recovery_incident = bool(
+		can_manage
+		and version_storage_available
+		and frappe.db.exists(VERSION_DOCTYPE, {"reference_doctype": entry.doctype, "status": "RECOVERY_REQUIRED"})
+	)
+	field_validations: dict[str, dict[str, Any]] = {}
+	snapshot = None
+	if active_version and active_version.new_snapshot:
+		try:
+			parsed = json.loads(active_version.new_snapshot)
+		except (TypeError, ValueError):
+			parsed = None
+		if isinstance(parsed, dict) and parsed.get("doctype") in (None, entry.doctype):
+			snapshot = parsed
+			for cf in snapshot.get("custom_fields") or []:
+				if isinstance(cf, dict) and cf.get("field_key"):
+					field_validations[str(cf["field_key"])] = build_validation_descriptor(cf)
+	data["field_validations"] = field_validations
+	data["edit_payload"] = None
+	if can_manage and snapshot is not None:
+		data["edit_payload"] = {
+			"doctype": entry.doctype,
+			"tabs": snapshot.get("tabs") or [],
+			"sections": snapshot.get("sections") or [],
+			"overrides": snapshot.get("overrides") or [],
+			"custom_fields": snapshot.get("custom_fields") or [],
+			"layout": snapshot.get("layout") or {},
+		}
+	elif (
+		can_manage
+		and version_storage_available
+		and not active_version
+		and not has_recovery_incident
+		and not int(cfg_doc.enabled or 0)
+		and cfg_doc.configuration_status == "Disabled"
+	):
+		data["version"] = 0
+		data["edit_payload"] = {
+			"doctype": entry.doctype,
+			"tabs": [],
+			"sections": [],
+			"overrides": [],
+			"custom_fields": [],
+			"layout": {},
+		}
 	data["exists"] = True
 	data["removal_policy"] = CUSTOM_FIELD_REMOVAL_POLICY
 	return data
@@ -372,25 +437,32 @@ def get_customization_history(doctype: str, *, limit: int = 50) -> dict[str, Any
 	require_customization_admin()
 	entry = get_form_entry(doctype)
 	clean_limit = max(1, min(int(limit or 50), 200))
-	rows = frappe.get_all(
-		VERSION_DOCTYPE,
-		filters={"reference_doctype": entry.doctype},
-		fields=[
-			"name",
-			"reference_doctype",
-			"form_customization",
-			"version_number",
-			"status",
-			"changed_by",
-			"changed_on",
-			"change_summary",
-		],
-		order_by="version_number desc",
-		limit=clean_limit,
+	if not frappe.db.table_exists(VERSION_DOCTYPE):
+		return {
+			"doctype": entry.doctype,
+			"versions": [],
+			"total": 0,
+			"available": False,
+			"reason": "Customization version storage is not installed on this site.",
+		}
+
+	# Frappe v16's permission-aware metadata/query path can require Read access to
+	# the global DocType DocType. Tenant Admin authorization above is the boundary;
+	# query only this registered target's version rows and return safe history fields.
+	rows = frappe.db.sql(
+		f"""SELECT `name`, `reference_doctype`, `form_customization`, `version_number`,
+				  `status`, `changed_by`, `changed_on`, `change_summary`
+			FROM `tab{VERSION_DOCTYPE}`
+			WHERE `reference_doctype` = %s
+			  AND `form_customization` = %s
+			ORDER BY `version_number` DESC
+			LIMIT %s""",
+		(entry.doctype, entry.doctype, clean_limit),
+		as_dict=True,
 	)
 	for r in rows:
 		r["changed_on"] = str(r["changed_on"]) if r.get("changed_on") else None
-	return {"doctype": entry.doctype, "versions": rows, "total": len(rows)}
+	return {"doctype": entry.doctype, "versions": rows, "total": len(rows), "available": True}
 
 
 # --- Payload Normalization Helpers -------------------------------------------
@@ -1126,7 +1198,16 @@ def _verify_recovered_state(doctype: str, pre_state: dict[str, Any]) -> list[str
 			if not _same_metadata_value(fmeta.get(prop), expected, field_type):
 				mismatches.append(f"Field '{fieldname}.{prop}' metadata was not restored.")
 
-	actual_field_order = [field.fieldname for field in meta.fields if field.fieldname]
+	retained_new_cfs = {
+		fkey
+		for fkey, snap in (pre_state.get("custom_fields") or {}).items()
+		if snap is None
+	}
+	actual_field_order = [
+		field.fieldname
+		for field in meta.fields
+		if field.fieldname and field.fieldname not in retained_new_cfs
+	]
 	if actual_field_order != (pre_state.get("field_order") or []):
 		mismatches.append("Form-level field_order was not restored.")
 
@@ -1222,6 +1303,11 @@ def save_form_customization(
 	# Separate optional insert_after placement hints before strict M1 validation.
 	m1_payload, insert_after_map = _extract_insert_after_and_strip(payload)
 	entry = get_form_entry(m1_payload.get("doctype"))
+	if not (frappe.db.table_exists(FORM_CFG_DOCTYPE) and frappe.db.table_exists(VERSION_DOCTYPE)):
+		frappe.throw(
+			_("Customization storage is not installed on this site."),
+			frappe.ValidationError,
+		)
 	validated = validate_customization_payload(m1_payload)
 	base_map = get_base_field_map(entry.doctype)
 	form_field_order = clean_layout.get("field_order")
@@ -1332,14 +1418,27 @@ def save_form_customization(
 
 		# Build & validate parent config rows (never uses ignore_validate).
 		merged_rows = _validated_payload_to_rows(validated, existing_rows=existing_rows)
+		live_field_order = list(pre_state.get("field_order") or [])
 		for r in merged_rows:
 			if r["fieldname"] in insert_after_map and r["is_active"]:
 				r["insert_after"] = insert_after_map[r["fieldname"]]
 		for r in merged_rows:
 			if int(r.get("is_custom_field") or 0) and int(r.get("is_active", 1)):
-				if not r.get("insert_after"):
-					old_row = next((old for old in existing_rows if old.get("fieldname") == r["fieldname"]), None)
-					r["insert_after"] = (old_row or {}).get("insert_after") or "append"
+				fkey = r["fieldname"]
+				raw_target = r.get("insert_after") or ""
+				if not raw_target:
+					existing_cf = (pre_state.get("custom_fields") or {}).get(fkey)
+					old_row = next((old for old in existing_rows if old.get("fieldname") == fkey), None)
+					raw_target = (existing_cf or {}).get("insert_after") or (old_row or {}).get("insert_after") or "append"
+				if raw_target == "append":
+					# Frappe 16 resolves insert_after="append" to the last existing fieldname.
+					candidates = [name for name in live_field_order if name != fkey]
+					raw_target = candidates[-1] if candidates else ""
+				r["insert_after"] = raw_target
+				if raw_target:
+					insert_after_map[fkey] = raw_target
+				if fkey not in live_field_order:
+					live_field_order.append(fkey)
 
 		next_version = _get_next_version_number(entry.doctype)
 		if not cfg_doc:
@@ -1410,7 +1509,7 @@ def save_form_customization(
 		applied_cfs: list[str] = []
 		applied_setters: list[str] = []
 		custom_field_insert_after = {
-			r["fieldname"]: r.get("insert_after") or "append"
+			r["fieldname"]: r.get("insert_after") or ""
 			for r in merged_rows
 			if int(r.get("is_custom_field") or 0) and int(r.get("is_active", 1))
 		}
@@ -1531,6 +1630,11 @@ def restore_customization_version(
 	"""Restore a previous valid customization snapshot strictly as a new monotonic version."""
 	require_customization_admin()
 	entry = get_form_entry(doctype)
+	if not (frappe.db.table_exists(FORM_CFG_DOCTYPE) and frappe.db.table_exists(VERSION_DOCTYPE)):
+		frappe.throw(
+			_("Customization storage is not installed on this site."),
+			frappe.ValidationError,
+		)
 	_assert_not_recovery_required(entry.doctype)
 	if isinstance(version_number, bool) or not isinstance(version_number, int) or version_number < 1:
 		frappe.throw(_("version_number must be a positive integer."), frappe.ValidationError)

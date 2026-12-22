@@ -6,13 +6,24 @@ Permissions:
 """
 
 import json
+import re
 from typing import Any
 
 import frappe
 from frappe import _
+from frappe.utils import cint, flt
 
+from netryx.customization.field_validation import build_validation_descriptor, validate_and_normalize_value
+from netryx.customization.registry import ALLOWED_LINK_TARGETS, FORM_REGISTRY
+from netryx.customization.schema import get_base_field_map, get_form_entry
 from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.guards import require_tenant_admin, require_tenant_member
+
+_FORM_CFG_DOCTYPE = "Netryx Form Customization"
+_VERSION_DOCTYPE = "Netryx Customization Version"
+_CUSTOM_FIELD_KEY_RE = re.compile(r"\Acf_[a-z][a-z0-9_]{1,48}\Z")
+_SYSTEM_FIELDS = frozenset({"name", "owner", "creation", "modified", "modified_by", "docstatus", "idx"})
+_TEXT_FIELDTYPES = frozenset({"Data", "Small Text", "Long Text", "Select", "Date", "Datetime", "Link"})
 
 MASTER_CONFIG: dict[str, dict[str, Any]] = {
 	"customer": {
@@ -102,6 +113,183 @@ def _parse_data(data: dict | str | None) -> dict:
 	return data
 
 
+def _parse_lines(raw: str | None) -> list[str]:
+	if not raw or not isinstance(raw, str):
+		return []
+	return [line.strip() for line in raw.splitlines() if line.strip()]
+
+
+def _get_active_customization_policy(doctype: str) -> dict[str, Any]:
+	"""Load active tenant customization overrides and verified live custom fields.
+
+	Returns empty policy cleanly when customization storage is missing, disabled,
+	or not configured so default master behavior remains unchanged.
+	"""
+	empty = {"active": False, "overrides": {}, "custom_fields": []}
+	if doctype not in FORM_REGISTRY:
+		return empty
+	if not frappe.db.table_exists(_FORM_CFG_DOCTYPE):
+		return empty
+	if not frappe.db.exists(_FORM_CFG_DOCTYPE, doctype):
+		return empty
+
+	cfg_doc = frappe.get_doc(_FORM_CFG_DOCTYPE, doctype)
+	if not cint(cfg_doc.enabled) or cfg_doc.configuration_status != "Active":
+		return empty
+
+	entry = get_form_entry(doctype)
+	base_map = get_base_field_map(doctype)
+	locked_fields = entry.locked_fields | _SYSTEM_FIELDS
+
+	live_cfs = {
+		row.fieldname: row
+		for row in frappe.get_all(
+			"Custom Field",
+			filters={"dt": doctype},
+			fields=[
+				"fieldname", "fieldtype", "label", "options", "default",
+				"reqd", "read_only", "hidden", "description",
+			],
+		)
+		if row.fieldname
+	}
+
+	# Read active version snapshot server-side for custom-field validation rules (Option A — zero DDL).
+	snapshot_cf_map: dict[str, dict[str, Any]] = {}
+	if frappe.db.table_exists(_VERSION_DOCTYPE):
+		active_snap_raw = frappe.db.get_value(
+			_VERSION_DOCTYPE,
+			{"reference_doctype": doctype, "status": ["in", ["Active", "Restored"]]},
+			"new_snapshot",
+			order_by="version_number desc",
+		)
+		if active_snap_raw:
+			try:
+				parsed_snap = json.loads(active_snap_raw)
+			except (TypeError, ValueError):
+				parsed_snap = None
+			if isinstance(parsed_snap, dict) and parsed_snap.get("doctype") in (None, doctype):
+				for cf_def in parsed_snap.get("custom_fields") or []:
+					if isinstance(cf_def, dict) and cf_def.get("field_key"):
+						snapshot_cf_map[str(cf_def["field_key"])] = cf_def
+
+	overrides: dict[str, dict[str, Any]] = {}
+	custom_fields: list[dict[str, Any]] = []
+	for row in cfg_doc.field_customizations or []:
+		fname = (row.fieldname or "").strip()
+		if not fname or not cint(row.is_active):
+			continue
+		if cint(row.is_custom_field):
+			if (
+				not _CUSTOM_FIELD_KEY_RE.fullmatch(fname)
+				or fname in base_map
+				or fname in locked_fields
+			):
+				continue
+			live_cf = live_cfs.get(fname)
+			if not live_cf or cint(live_cf.hidden):
+				# Still expose non-hidden active custom fields that exist in live metadata.
+				if not live_cf:
+					continue
+			fieldtype = live_cf.fieldtype or row.custom_fieldtype or "Data"
+			if fieldtype not in entry.allowed_custom_fieldtypes:
+				continue
+			raw_options = live_cf.options if live_cf.options not in (None, "") else (row.select_options or "")
+			if fieldtype == "Link" and raw_options and raw_options.strip() not in ALLOWED_LINK_TARGETS:
+				continue
+			custom_fields.append(
+				{
+					"fieldname": fname,
+					"label": row.custom_label or live_cf.label or fname,
+					"fieldtype": fieldtype,
+					"reqd": bool(cint(row.mandatory) or cint(live_cf.reqd)),
+					"read_only": bool(cint(row.read_only) or cint(live_cf.read_only)),
+					"hidden": bool(cint(row.hidden) or cint(live_cf.hidden)),
+					"default": row.default_value if row.default_value not in (None, "") else live_cf.default,
+					"options": raw_options or "",
+					"select_options": _parse_lines(raw_options) if fieldtype == "Select" else [],
+					"help_text": row.help_text or live_cf.description or "",
+					"validation": build_validation_descriptor(snapshot_cf_map.get(fname)),
+				}
+			)
+		else:
+			if fname in locked_fields or fname not in entry.configurable_fields:
+				continue
+			base = base_map.get(fname)
+			if not base:
+				continue
+			extra_opts = _parse_lines(row.select_options) if base.get("is_extensible_select") else []
+			merged_opts = list(base.get("select_options") or [])
+			for opt in extra_opts:
+				if opt not in merged_opts:
+					merged_opts.append(opt)
+			overrides[fname] = {
+				"fieldname": fname,
+				"label": row.custom_label or base["label"],
+				"fieldtype": base["fieldtype"],
+				"reqd": bool(base["base_reqd"] or cint(row.mandatory)),
+				"read_only": bool(base["read_only"] or cint(row.read_only)),
+				"hidden": False if base["base_reqd"] else bool(cint(row.hidden)),
+				"default": row.default_value if row.default_value not in (None, "") else base.get("default"),
+				"select_options": merged_opts,
+			}
+
+	return {"active": True, "overrides": overrides, "custom_fields": custom_fields}
+
+
+def _coerce_field_value(value: Any, fieldtype: str, label: str, *, select_options: list[str] | None = None) -> Any:
+	"""Coerce incoming JSON form values cleanly according to Frappe fieldtype."""
+	if fieldtype == "Check":
+		if isinstance(value, str):
+			return 1 if value.strip().lower() in ("1", "true", "yes", "on") else 0
+		return 1 if value else 0
+	if value is None or (isinstance(value, str) and value.strip() == ""):
+		return 0 if fieldtype in ("Int", "Float", "Currency") else ""
+	if fieldtype == "Int":
+		try:
+			return int(float(value))
+		except (TypeError, ValueError):
+			frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	if fieldtype in ("Float", "Currency"):
+		try:
+			return flt(value)
+		except (TypeError, ValueError):
+			frappe.throw(_("{0} must be a valid number.").format(label), frappe.ValidationError)
+	if fieldtype in _TEXT_FIELDTYPES:
+		clean = str(value).strip() if fieldtype in ("Data", "Select", "Date", "Link") else str(value)
+		if fieldtype == "Select" and clean and select_options and clean not in select_options:
+			frappe.throw(_("Invalid value '{0}' for {1}.").format(clean, label), frappe.ValidationError)
+		if fieldtype == "Datetime" and "T" in clean:
+			clean = clean.replace("T", " ")
+		return clean
+	return value
+
+
+def _is_empty_required_value(value: Any, fieldtype: str) -> bool:
+	if value is None:
+		return True
+	if fieldtype == "Check":
+		return False
+	if fieldtype in ("Int", "Float", "Currency"):
+		return False
+	return str(value).strip() == ""
+
+
+def _master_response_fields(cfg: dict[str, Any], policy: dict[str, Any]) -> list[str]:
+	fields = list(cfg["list_fields"])
+	for cf in policy["custom_fields"]:
+		if cf["fieldname"] not in fields:
+			fields.append(cf["fieldname"])
+	return fields
+
+
+def _serialize_master_doc(doc, fields: list[str]) -> dict[str, Any]:
+	data = {field: doc.get(field) for field in fields}
+	if "modified" in data and data["modified"] is not None:
+		data["modified"] = str(data["modified"])
+	return data
+
+
 @frappe.whitelist(methods=["GET"])
 def list_masters(
 	master_type: str,
@@ -131,12 +319,15 @@ def list_masters(
 			[doctype, cfg["name_field"], "like", pat],
 		]
 
+	policy = _get_active_customization_policy(doctype)
+	response_fields = _master_response_fields(cfg, policy)
+
 	total = len(frappe.get_all(doctype, filters=filters, or_filters=or_filters, pluck="name"))
 	rows = frappe.get_all(
 		doctype,
 		filters=filters,
 		or_filters=or_filters,
-		fields=cfg["list_fields"],
+		fields=response_fields,
 		order_by="modified desc",
 		limit_start=clean_offset,
 		limit_page_length=clean_limit,
@@ -160,7 +351,8 @@ def get_master(master_type: str, name: str) -> dict:
 	if not name or not frappe.db.exists(cfg["doctype"], name):
 		frappe.throw(_("{0} not found.").format(cfg["label"]), frappe.DoesNotExistError)
 	doc = frappe.get_doc(cfg["doctype"], name)
-	return {field: doc.get(field) for field in cfg["list_fields"]}
+	policy = _get_active_customization_policy(cfg["doctype"])
+	return _serialize_master_doc(doc, _master_response_fields(cfg, policy))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -174,6 +366,9 @@ def save_master(
 	cfg = _cfg(master_type)
 	doctype = cfg["doctype"]
 	payload = _parse_data(data)
+	policy = _get_active_customization_policy(doctype)
+	overrides = policy["overrides"]
+	custom_fields = policy["custom_fields"]
 
 	if name:
 		if not frappe.db.exists(doctype, name):
@@ -185,11 +380,57 @@ def save_master(
 		action_label = f"{cfg['label']} Created"
 
 	for field in cfg["editable_fields"]:
+		ov = overrides.get(field)
+		if ov and ov["read_only"] and name:
+			continue
 		if field in payload:
 			val = payload[field]
 			if field == "status" and val and val not in cfg["allowed_statuses"]:
 				frappe.throw(_("Invalid status '{0}' for {1}.").format(val, cfg["label"]))
+			if ov and ov["fieldtype"] == "Select":
+				val = _coerce_field_value(val, "Select", ov["label"], select_options=ov["select_options"])
 			doc.set(field, val)
+		elif not name and ov and ov.get("default") not in (None, ""):
+			doc.set(field, _coerce_field_value(ov["default"], ov["fieldtype"], ov["label"], select_options=ov["select_options"]))
+
+		if ov and ov["reqd"] and _is_empty_required_value(doc.get(field), ov["fieldtype"]):
+			frappe.throw(_("{0} is required.").format(ov["label"]), frappe.ValidationError)
+
+	for cf in custom_fields:
+		fname = cf["fieldname"]
+		v_spec = cf.get("validation")
+		if cf["read_only"] and name:
+			continue
+		if cf["read_only"] and not name:
+			if cf.get("default") not in (None, ""):
+				coerced_def = _coerce_field_value(cf["default"], cf["fieldtype"], cf["label"], select_options=cf["select_options"])
+				if v_spec and v_spec.get("validation_type") != "none":
+					coerced_def = validate_and_normalize_value(coerced_def, v_spec, field_label=cf["label"], required=False)
+				doc.set(fname, coerced_def)
+		elif fname in payload:
+			raw_val = payload[fname]
+			if v_spec and v_spec.get("validation_type") != "none":
+				raw_val = validate_and_normalize_value(
+					raw_val,
+					v_spec,
+					field_label=cf["label"],
+					required=bool(cf["reqd"]),
+				)
+			coerced = _coerce_field_value(
+				raw_val,
+				cf["fieldtype"],
+				cf["label"],
+				select_options=cf["select_options"],
+			)
+			doc.set(fname, coerced)
+		elif not name and cf.get("default") not in (None, ""):
+			coerced_def = _coerce_field_value(cf["default"], cf["fieldtype"], cf["label"], select_options=cf["select_options"])
+			if v_spec and v_spec.get("validation_type") != "none":
+				coerced_def = validate_and_normalize_value(coerced_def, v_spec, field_label=cf["label"], required=False)
+			doc.set(fname, coerced_def)
+
+		if cf["reqd"] and not cf["read_only"] and _is_empty_required_value(doc.get(fname), cf["fieldtype"]):
+			frappe.throw(_("{0} is required.").format(cf["label"]), frappe.ValidationError)
 
 	if name:
 		doc.save(ignore_permissions=True)
@@ -207,7 +448,7 @@ def save_master(
 		reference_name=doc.name,
 	)
 	frappe.db.commit()
-	return {field: doc.get(field) for field in cfg["list_fields"]}
+	return _serialize_master_doc(doc, _master_response_fields(cfg, policy))
 
 
 @frappe.whitelist(methods=["POST"])

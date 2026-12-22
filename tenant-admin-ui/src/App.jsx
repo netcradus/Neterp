@@ -3,6 +3,7 @@ import { Toast } from './components/Toast'
 import { DashboardLayout } from './layouts/DashboardLayout'
 import { AppsPage } from './pages/Applications/AppsPage'
 import { BrandingPage } from './pages/Branding/BrandingPage'
+import { CustomizationPage } from './pages/Customization/CustomizationPage'
 import { DashboardPage } from './pages/Dashboard/DashboardPage'
 import { InventoryPage } from './pages/Inventory/InventoryPage'
 import { MastersPage } from './pages/Masters/MastersPage'
@@ -28,6 +29,7 @@ const VALID_PAGES = new Set([
   'subscription',
   'settings',
   'branding',
+  'customization',
 ])
 
 // Staff (approvers) only get the approvals area; every API they call re-checks this on the server.
@@ -199,6 +201,9 @@ export default function App() {
             onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             onBrandingUpdated={handleBrandingUpdated}
           />
+        )}
+        {activePage === 'customization' && (
+          <CustomizationPage notify={notify} canManage={['admin', 'super'].includes(session.role_mode)} />
         )}
       </DashboardLayout>
       <Toast toast={toast} onDismiss={() => setToast(null)} />
