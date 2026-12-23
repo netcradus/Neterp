@@ -154,16 +154,11 @@ def normalize_uom_overrides(
 			precision = 0
 		else:
 			raw_prec = raw_rule.get("precision", DEFAULT_FRACTIONAL_PRECISION)
-			if isinstance(raw_prec, bool):
+			if type(raw_prec) is not int:
 				if strict:
 					raise ValueError(f"Precision for UOM '{clean_label}' must be an integer between {MIN_PRECISION} and {MAX_PRECISION}.")
 				continue
-			try:
-				precision = int(raw_prec)
-			except (TypeError, ValueError):
-				if strict:
-					raise ValueError(f"Precision for UOM '{clean_label}' must be an integer between {MIN_PRECISION} and {MAX_PRECISION}.") from None
-				continue
+			precision = raw_prec
 			if not MIN_PRECISION <= precision <= MAX_PRECISION:
 				if strict:
 					raise ValueError(f"Precision for UOM '{clean_label}' must be between {MIN_PRECISION} and {MAX_PRECISION}.")
@@ -172,6 +167,10 @@ def normalize_uom_overrides(
 				must_be_whole = True
 
 		key = normalize_uom_key(clean_label)
+		if key in out:
+			if strict:
+				raise ValueError(f"Duplicate UOM setting after normalization: '{clean_label}'.")
+			continue
 		out[key] = {
 			"uom": clean_label,
 			"must_be_whole_number": must_be_whole,
@@ -184,7 +183,13 @@ def get_uom_rule(uom: object, *, settings: Mapping[str, Mapping[str, Any]] | Non
 	"""Return effective ``{uom, must_be_whole_number, precision}`` rule for a UOM."""
 	display_uom = _WHITESPACE_RE.sub(" ", uom.strip()) if isinstance(uom, str) and uom.strip() else "Nos"
 	key = normalize_uom_key(display_uom)
-	overrides = settings if settings is not None else load_uom_precision_overrides()
+	try:
+		overrides = normalize_uom_overrides(
+			settings if settings is not None else load_uom_precision_overrides(),
+			strict=False,
+		)
+	except (TypeError, ValueError):
+		overrides = {}
 	if key in overrides:
 		rule = overrides[key]
 		return {

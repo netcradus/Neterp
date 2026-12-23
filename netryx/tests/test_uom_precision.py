@@ -82,6 +82,33 @@ class TestUomPrecisionPolicy(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			normalize_uom_overrides({"": {"must_be_whole_number": True}})
 
+	def test_precision_values_are_strict_and_normalized_uom_duplicates_are_rejected(self):
+		for invalid in (1.5, 2.0, float("inf"), float("-inf"), float("nan"), "Infinity", "NaN", "2.0"):
+			with self.subTest(precision=invalid), self.assertRaises(ValueError):
+				normalize_uom_overrides({"KG": {"must_be_whole_number": False, "precision": invalid}})
+		self.assertEqual(
+			normalize_uom_overrides({"KG": {"must_be_whole_number": False, "precision": 2}})["kg"]["precision"],
+			2,
+		)
+		with self.assertRaisesRegex(ValueError, "Duplicate UOM"):
+			normalize_uom_overrides(
+				{
+					" KG ": {"must_be_whole_number": False, "precision": 2},
+					"kg": {"must_be_whole_number": False, "precision": 3},
+				}
+			)
+
+	def test_get_uom_rule_ignores_malformed_settings_safely(self):
+		bad_settings = {
+			"KG": {"must_be_whole_number": False, "precision": float("nan")},
+			"Nos": "invalid rule",
+		}
+		self.assertEqual(get_uom_rule("KG", settings=bad_settings)["precision"], 3)
+		self.assertFalse(get_uom_rule("KG", settings=bad_settings)["must_be_whole_number"])
+		self.assertEqual(get_uom_rule("Nos", settings=bad_settings)["precision"], 0)
+		self.assertTrue(get_uom_rule("Nos", settings=bad_settings)["must_be_whole_number"])
+		self.assertEqual(get_uom_rule("KG", settings=["malformed"])["precision"], 3)
+
 	def test_formatting_never_silently_rounds_legacy_values(self):
 		self.assertEqual(format_quantity(10.0), "10")
 		self.assertEqual(format_quantity("10.000000"), "10")

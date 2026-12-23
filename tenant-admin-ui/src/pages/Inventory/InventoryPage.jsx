@@ -8,7 +8,7 @@ import { StatCard } from '../../components/StatCard'
 import { StatusBadge } from '../../components/StatusBadge'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { apiGet, apiPost } from '../../services/api'
-import { formatQty, formatSignedQty, getUomRule, validateQtyInput } from './uomPrecision'
+import { formatQty, formatSignedQty, getUomRule, validatePrecisionInput, validateQtyInput } from './uomPrecision'
 
 const PAGE_LENGTH = 20
 const TABS = [
@@ -99,9 +99,16 @@ export function InventoryPage({ notify }) {
       notify('Enter a UOM name.', 'error')
       return
     }
+    if (!newUomForm.must_be_whole_number) {
+      const precisionError = validatePrecisionInput(newUomForm.precision)
+      if (precisionError) {
+        notify(precisionError, 'error')
+        return
+      }
+    }
     const key = cleanName.toLowerCase()
     const mustBeWhole = Boolean(newUomForm.must_be_whole_number)
-    const precision = mustBeWhole ? 0 : Math.min(6, Math.max(0, Number(newUomForm.precision ?? 3)))
+    const precision = mustBeWhole ? 0 : Number(newUomForm.precision)
     setUomOverridesDraft((prev) => ({
       ...prev,
       [key]: { uom: cleanName, must_be_whole_number: mustBeWhole || precision === 0, precision },
@@ -589,7 +596,7 @@ export function InventoryPage({ notify }) {
                 step={1}
                 disabled={Boolean(newUomForm.must_be_whole_number)}
                 value={newUomForm.must_be_whole_number ? 0 : newUomForm.precision}
-                onChange={(e) => setNewUomForm({ ...newUomForm, precision: Number(e.target.value) })}
+                onChange={(e) => setNewUomForm({ ...newUomForm, precision: e.target.value })}
               />
             </label>
             <div>

@@ -6,6 +6,7 @@ import {
   formatSignedQty,
   getUomRule,
   isQuantityColumnKey,
+  validatePrecisionInput,
   validateQtyInput,
 } from './uomPrecision.js'
 
@@ -45,4 +46,18 @@ test('identifies quantity report column keys', () => {
   assert.equal(isQuantityColumnKey('qty_delta'), true)
   assert.equal(isQuantityColumnKey('balance_qty_after'), true)
   assert.equal(isQuantityColumnKey('stock_value'), false)
+})
+
+test('rejects non-integer and non-finite precision input without coercion', () => {
+  for (const value of [1.5, '1.5', '2.0', Infinity, -Infinity, NaN, 'Infinity', '-Infinity', 'NaN', '', '7']) {
+    assert.match(validatePrecisionInput(value), /whole number between 0 and 6/)
+  }
+  assert.equal(validatePrecisionInput(2), null)
+  assert.equal(validatePrecisionInput('2'), null)
+})
+
+test('malformed precision overrides fall back to the safe UOM default', () => {
+  const settings = { overrides: { kg: { must_be_whole_number: false, precision: 'NaN' } } }
+  assert.equal(getUomRule('KG', settings).precision, 3)
+  assert.equal(getUomRule('KG', settings).step, '0.001')
 })

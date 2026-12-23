@@ -33,6 +33,15 @@ export function normalizeUomKey(uom) {
   return cleaned || 'nos'
 }
 
+export function validatePrecisionInput(value) {
+  const precision = typeof value === 'number'
+    ? value
+    : (typeof value === 'string' && /^(0|[1-6])$/.test(value) ? Number(value) : NaN)
+  return Number.isInteger(precision) && precision >= 0 && precision <= MAX_PRECISION
+    ? null
+    : `Precision must be a whole number between 0 and ${MAX_PRECISION}.`
+}
+
 export function getUomRule(uom, settingsPayload = null) {
   const displayUom = typeof uom === 'string' && uom.trim() ? uom.trim().replace(/\s+/g, ' ') : 'Nos'
   const key = normalizeUomKey(displayUom)
@@ -44,10 +53,15 @@ export function getUomRule(uom, settingsPayload = null) {
   let mustBeWholeNumber = WHOLE_NUMBER_UOMS.has(key)
   let precision = mustBeWholeNumber ? 0 : defaultPrec
 
-  if (overrides[key]) {
-    mustBeWholeNumber = Boolean(overrides[key].must_be_whole_number)
-    precision = mustBeWholeNumber ? 0 : Math.min(MAX_PRECISION, Math.max(0, Number(overrides[key].precision ?? defaultPrec)))
-    if (precision === 0) mustBeWholeNumber = true
+  const override = overrides[key]
+  if (override && typeof override === 'object' && !Array.isArray(override)) {
+    const overrideIsWhole = override.must_be_whole_number === true
+    const overridePrecision = override.precision ?? defaultPrec
+    if (overrideIsWhole || !validatePrecisionInput(overridePrecision)) {
+      mustBeWholeNumber = overrideIsWhole
+      precision = mustBeWholeNumber ? 0 : Number(overridePrecision)
+      if (precision === 0) mustBeWholeNumber = true
+    }
   }
 
   const step = mustBeWholeNumber ? '1' : String(Number((10 ** -precision).toFixed(precision)))
