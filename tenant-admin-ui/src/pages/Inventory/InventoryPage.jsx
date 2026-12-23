@@ -8,6 +8,7 @@ import { StatCard } from '../../components/StatCard'
 import { StatusBadge } from '../../components/StatusBadge'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { apiGet, apiPost } from '../../services/api'
+import { formatQty, formatSignedQty, getUomRule, validateQtyInput } from './uomPrecision'
 
 const PAGE_LENGTH = 20
 const TABS = [
@@ -26,9 +27,11 @@ export function InventoryPage({ notify }) {
   const [page, setPage] = useState(1)
   const [refreshKey, setRefreshKey] = useState(0)
 
-  const [txModal, setTxModal] = useState(null) // 'transfer' | 'adjustment' | null
+  const [txModal, setTxModal] = useState(null) // 'transfer' | 'adjustment' | 'uom' | null
   const [saving, setSaving] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(null) // { type, name }
+  const [uomOverridesDraft, setUomOverridesDraft] = useState({})
+  const [newUomForm, setNewUomForm] = useState({ uom: '', must_be_whole_number: false, precision: 3 })
 
   const [transferForm, setTransferForm] = useState({
     from_warehouse: '', to_warehouse: '', item: '', qty: 1, remarks: '', submit: 1,
@@ -40,6 +43,7 @@ export function InventoryPage({ notify }) {
   const bump = () => setRefreshKey((k) => k + 1)
 
   const optionsQuery = useAsyncData(() => apiGet('netryx.tenant_api.masters.get_master_options'), [refreshKey])
+  const uomSettingsQuery = useAsyncData(() => apiGet('netryx.tenant_api.inventory.get_uom_precision_settings'), [refreshKey])
   const balancesQuery = useAsyncData(
     () => apiGet('netryx.tenant_api.inventory.get_stock_balances', { search, warehouse: warehouseFilter, item: itemFilter }),
     [search, warehouseFilter, itemFilter, refreshKey],
@@ -74,7 +78,60 @@ export function InventoryPage({ notify }) {
 
   const warehouses = optionsQuery.data?.warehouses || []
   const stockItems = (optionsQuery.data?.items || []).filter((i) => Number(i.is_stock_item))
+  const uomSettings = uomSettingsQuery.data || null
   const canEdit = Boolean(balancesQuery.data?.can_edit)
+
+  const selectedTransferItem = stockItems.find((i) => i.name === transferForm.item) || null
+  const selectedAdjItem = stockItems.find((i) => i.name === adjForm.item) || null
+  const transferRule = getUomRule(selectedTransferItem?.uom || 'Nos', uomSettings)
+  const adjRule = getUomRule(selectedAdjItem?.uom || 'Nos', uomSettings)
+
+  const openUomSettings = () => {
+    setUomOverridesDraft({ ...(uomSettings?.overrides || {}) })
+    setNewUomForm({ uom: '', must_be_whole_number: false, precision: 3 })
+    setTxModal('uom')
+  }
+
+  const addOrUpdateUomOverride = (e) => {
+    e.preventDefault()
+    const cleanName = newUomForm.uom.trim().replace(/\s+/g, ' ')
+    if (!cleanName) {
+      notify('Enter a UOM name.', 'error')
+      return
+    }
+    const key = cleanName.toLowerCase()
+    const mustBeWhole = Boolean(newUomForm.must_be_whole_number)
+    const precision = mustBeWhole ? 0 : Math.min(6, Math.max(0, Number(newUomForm.precision ?? 3)))
+    setUomOverridesDraft((prev) => ({
+      ...prev,
+      [key]: { uom: cleanName, must_be_whole_number: mustBeWhole || precision === 0, precision },
+    }))
+    setNewUomForm({ uom: '', must_be_whole_number: false, precision: 3 })
+  }
+
+  const removeUomOverride = (key) => {
+    setUomOverridesDraft((prev) => {
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
+  const saveUomSettings = async () => {
+    setSaving(true)
+    try {
+      await apiPost('netryx.tenant_api.inventory.save_uom_precision_settings', {
+        settings: uomOverridesDraft,
+      })
+      notify('UOM precision settings saved.', 'success')
+      setTxModal(null)
+      bump()
+    } catch (err) {
+      notify(err.message || 'Unable to save UOM precision settings.', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const openTransfer = () => {
     setTransferForm({
@@ -104,6 +161,11 @@ export function InventoryPage({ notify }) {
 
   const submitTransfer = async (e) => {
     e.preventDefault()
+    const qtyError = validateQtyInput(transferForm.qty, transferRule.uom, uomSettings)
+    if (qtyError) {
+      notify(qtyError, 'error')
+      return
+    }
     setSaving(true)
     try {
       const res = await apiPost('netryx.tenant_api.inventory.create_stock_transfer', {
@@ -111,7 +173,7 @@ export function InventoryPage({ notify }) {
         to_warehouse: transferForm.to_warehouse,
         remarks: transferForm.remarks,
         submit: transferForm.submit,
-        items: [{ item: transferForm.item, qty: Number(transferForm.qty) }],
+        items: [{ item: transferForm.item, qty: String(transferForm.qty).trim() }],
       })
       notify(`Transfer ${res.name} (${res.status}) saved.`, 'success')
       setTxModal(null)
@@ -125,6 +187,11 @@ export function InventoryPage({ notify }) {
 
   const submitAdjustment = async (e) => {
     e.preventDefault()
+    const qtyError = validateQtyInput(adjForm.qty, adjRule.uom, uomSettings)
+    if (qtyError) {
+      notify(qtyError, 'error')
+      return
+    }
     setSaving(true)
     try {
       const res = await apiPost('netryx.tenant_api.inventory.create_stock_adjustment', {
@@ -133,7 +200,7 @@ export function InventoryPage({ notify }) {
         direction: adjForm.direction,
         reason: adjForm.reason,
         submit: adjForm.submit,
-        items: [{ item: adjForm.item, qty: Number(adjForm.qty), valuation_rate: Number(adjForm.valuation_rate || 0) }],
+        items: [{ item: adjForm.item, qty: String(adjForm.qty).trim(), valuation_rate: Number(adjForm.valuation_rate || 0) }],
       })
       notify(`Adjustment ${res.name} (${res.status}) saved.`, 'success')
       setTxModal(null)
@@ -184,6 +251,7 @@ export function InventoryPage({ notify }) {
         </div>
         {canEdit ? (
           <div className="nx-row-actions">
+            <button type="button" className="nx-btn" onClick={openUomSettings}>UOM Precision</button>
             <button type="button" className="nx-btn" onClick={openTransfer}>New Transfer</button>
             <button type="button" className="nx-btn nx-btn-primary" onClick={openAdjustment}>
               <Icon name="plus" size={16} />
@@ -251,8 +319,8 @@ export function InventoryPage({ notify }) {
                     <tr key={`${r.item}-${r.warehouse}`}>
                       <td><div className="nx-cell-main">{r.item_code}</div><div className="nx-cell-sub">{r.item_name}</div></td>
                       <td>{r.warehouse_code} — {r.warehouse_name}</td>
-                      <td><strong>{r.qty_on_hand}</strong> {r.uom} {r.low_stock ? <StatusBadge status="Low" /> : null}</td>
-                      <td>{r.reorder_level || 0}</td>
+                      <td><strong>{formatQty(r.qty_on_hand)}</strong> {r.uom} {r.low_stock ? <StatusBadge status="Low" /> : null}</td>
+                      <td>{formatQty(r.reorder_level || 0)}</td>
                       <td>{Number(r.stock_value || 0).toFixed(2)}</td>
                       <td>{r.last_movement ? r.last_movement.slice(0, 19) : '—'}</td>
                     </tr>
@@ -280,9 +348,9 @@ export function InventoryPage({ notify }) {
                         <td>{r.warehouse_code}</td>
                         <td><div className="nx-cell-main">{r.voucher_name}</div><div className="nx-cell-sub">{r.voucher_doctype}{r.is_reversal ? ' • Reversal' : ''}</div></td>
                         <td style={{ color: Number(r.qty_delta) >= 0 ? 'var(--nx-success, #15803d)' : 'var(--nx-danger, #b91c1c)', fontWeight: 600 }}>
-                          {Number(r.qty_delta) > 0 ? `+${r.qty_delta}` : r.qty_delta}
+                          {formatSignedQty(r.qty_delta)}
                         </td>
-                        <td>{r.balance_qty_after}</td>
+                        <td>{formatQty(r.balance_qty_after)}</td>
                         <td>{r.remarks || '—'}</td>
                       </tr>
                     ))}
@@ -309,7 +377,7 @@ export function InventoryPage({ notify }) {
                         <td><div className="nx-cell-main">{r.name}</div><div className="nx-cell-sub">{r.remarks || ''}</div></td>
                         <td>{r.posting_date}</td>
                         <td>{r.from_warehouse} → {r.to_warehouse}</td>
-                        <td>{r.total_qty}</td>
+                        <td>{formatQty(r.total_qty)}</td>
                         <td><StatusBadge status={r.status} /></td>
                         {canEdit ? (
                           <td className="nx-align-right">
@@ -345,7 +413,7 @@ export function InventoryPage({ notify }) {
                         <td>{r.posting_date}</td>
                         <td>{r.warehouse}</td>
                         <td>{r.adjustment_type} ({r.direction})</td>
-                        <td>{r.total_qty}</td>
+                        <td>{formatQty(r.total_qty)}</td>
                         <td><StatusBadge status={r.status} /></td>
                         {canEdit ? (
                           <td className="nx-align-right">
@@ -391,8 +459,20 @@ export function InventoryPage({ notify }) {
               </select>
             </label>
             <label className="nx-field">
-              <span>Quantity *</span>
-              <input type="number" min="0.001" step="0.01" required value={transferForm.qty} onChange={(e) => setTransferForm({ ...transferForm, qty: e.target.value })} />
+              <span>Quantity * ({transferRule.uom})</span>
+              <input
+                type="number"
+                min={transferRule.min}
+                step={transferRule.step}
+                required
+                value={transferForm.qty}
+                onChange={(e) => setTransferForm({ ...transferForm, qty: e.target.value })}
+              />
+              <small className="nx-muted">
+                {transferRule.mustBeWholeNumber
+                  ? `Whole number only for ${transferRule.uom}`
+                  : `Up to ${transferRule.precision} decimal place(s) for ${transferRule.uom}`}
+              </small>
             </label>
           </div>
           <label className="nx-field">
@@ -441,8 +521,20 @@ export function InventoryPage({ notify }) {
               </select>
             </label>
             <label className="nx-field">
-              <span>Quantity *</span>
-              <input type="number" min="0.001" step="0.01" required value={adjForm.qty} onChange={(e) => setAdjForm({ ...adjForm, qty: e.target.value })} />
+              <span>Quantity * ({adjRule.uom})</span>
+              <input
+                type="number"
+                min={adjRule.min}
+                step={adjRule.step}
+                required
+                value={adjForm.qty}
+                onChange={(e) => setAdjForm({ ...adjForm, qty: e.target.value })}
+              />
+              <small className="nx-muted">
+                {adjRule.mustBeWholeNumber
+                  ? `Whole number only for ${adjRule.uom}`
+                  : `Up to ${adjRule.precision} decimal place(s) for ${adjRule.uom}`}
+              </small>
             </label>
             <label className="nx-field">
               <span>Valuation Rate</span>
@@ -462,6 +554,82 @@ export function InventoryPage({ notify }) {
             <button type="submit" className="nx-btn nx-btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save Adjustment'}</button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={txModal === 'uom'} onClose={() => setTxModal(null)} title="UOM Quantity Precision Settings">
+        <div className="nx-form">
+          <p className="nx-muted" style={{ marginTop: 0 }}>
+            Countable units (Nos, Pcs, Box, Set, etc.) default to whole numbers. Measurable units (KG, Litre, Metre) allow up to 3 decimals unless overridden below.
+          </p>
+          <form onSubmit={addOrUpdateUomOverride} className="nx-form-grid" style={{ alignItems: 'end' }}>
+            <label className="nx-field">
+              <span>UOM Name *</span>
+              <input
+                type="text"
+                maxLength={30}
+                value={newUomForm.uom}
+                onChange={(e) => setNewUomForm({ ...newUomForm, uom: e.target.value })}
+                placeholder="e.g. KG, Box, Litre"
+              />
+            </label>
+            <label className="nx-checkbox" style={{ marginBottom: 8 }}>
+              <input
+                type="checkbox"
+                checked={Boolean(newUomForm.must_be_whole_number)}
+                onChange={(e) => setNewUomForm({ ...newUomForm, must_be_whole_number: e.target.checked, precision: e.target.checked ? 0 : 3 })}
+              />
+              <span>Whole number only</span>
+            </label>
+            <label className="nx-field">
+              <span>Max Decimals (0–6)</span>
+              <input
+                type="number"
+                min={0}
+                max={6}
+                step={1}
+                disabled={Boolean(newUomForm.must_be_whole_number)}
+                value={newUomForm.must_be_whole_number ? 0 : newUomForm.precision}
+                onChange={(e) => setNewUomForm({ ...newUomForm, precision: Number(e.target.value) })}
+              />
+            </label>
+            <div>
+              <button type="submit" className="nx-btn nx-btn-sm">Add / Update Rule</button>
+            </div>
+          </form>
+
+          {Object.keys(uomOverridesDraft).length === 0 ? (
+            <div className="nx-muted" style={{ padding: '12px 0' }}>No custom overrides configured; built-in defaults apply.</div>
+          ) : (
+            <div className="nx-table-wrap">
+              <table className="nx-table">
+                <thead>
+                  <tr><th>UOM</th><th>Rule</th><th>Max Decimals</th><th className="nx-align-right">Action</th></tr>
+                </thead>
+                <tbody>
+                  {Object.entries(uomOverridesDraft).sort(([a], [b]) => a.localeCompare(b)).map(([key, rule]) => (
+                    <tr key={key}>
+                      <td><strong>{rule.uom || key}</strong></td>
+                      <td>{rule.must_be_whole_number ? 'Whole number' : 'Fractional'}</td>
+                      <td>{rule.must_be_whole_number ? 0 : rule.precision}</td>
+                      <td className="nx-align-right">
+                        <button type="button" className="nx-btn nx-btn-sm nx-btn-danger" onClick={() => removeUomOverride(key)}>
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="nx-modal-foot">
+            <button type="button" className="nx-btn" onClick={() => setTxModal(null)}>Cancel</button>
+            <button type="button" className="nx-btn nx-btn-primary" disabled={saving} onClick={saveUomSettings}>
+              {saving ? 'Saving...' : 'Save Settings'}
+            </button>
+          </div>
+        </div>
       </Modal>
 
       <ConfirmDialog

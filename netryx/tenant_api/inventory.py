@@ -5,9 +5,20 @@ from typing import Any
 
 import frappe
 from frappe import _
+from frappe.defaults import set_default
 from frappe.utils import cint, flt, today
 
 from netryx.inventory import stock_ledger
+from netryx.inventory.uom_precision import (
+	UOM_SETTINGS_DEFAULT_KEY,
+	coerce_quantity_value,
+	format_quantity,
+	get_effective_uom_settings_payload,
+	get_uom_rule,
+	load_uom_precision_overrides,
+	normalize_uom_overrides,
+	validate_quantity_for_uom,
+)
 from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.guards import require_tenant_admin, require_tenant_member
 
@@ -26,17 +37,74 @@ def _parse_items(items: list[dict] | str | None) -> list[dict]:
 		parsed = items
 	if not isinstance(parsed, list) or not parsed:
 		frappe.throw(_("At least one item line is required."))
+	uom_overrides = load_uom_precision_overrides()
 	cleaned = []
-	for row in parsed:
+	for idx, row in enumerate(parsed, start=1):
 		if not isinstance(row, dict):
 			frappe.throw(_("Each item line must be an object."))
+		item_name = (row.get("item") or "").strip()
+		raw_qty = row.get("qty")
+		item_uom = (
+			frappe.db.get_value("Netryx Item", item_name, "uom") or "Nos"
+			if item_name and frappe.db.exists("Netryx Item", item_name)
+			else "Nos"
+		)
+		try:
+			qty_val = validate_quantity_for_uom(
+				raw_qty,
+				item_uom,
+				settings=uom_overrides,
+				field_label=f"Row {idx} quantity",
+			)
+		except ValueError as exc:
+			frappe.throw(_(str(exc)), frappe.ValidationError)
 		cleaned.append({
-			"item": (row.get("item") or "").strip(),
-			"qty": flt(row.get("qty"), 6),
+			"item": item_name,
+			"qty": qty_val,
 			"valuation_rate": flt(row.get("valuation_rate") or 0, 4),
 			"line_note": (row.get("line_note") or "").strip()[:140],
 		})
 	return cleaned
+
+
+@frappe.whitelist(methods=["GET"])
+def get_uom_precision_settings() -> dict:
+	"""Return effective built-in UOM precision rules and tenant overrides."""
+	ctx = require_tenant_member()
+	return {
+		**get_effective_uom_settings_payload(),
+		"can_edit": ctx["role_mode"] in ("admin", "super"),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_uom_precision_settings(settings: dict | str) -> dict:
+	"""Persist tenant-level UOM quantity precision overrides (Tenant Admin only)."""
+	require_tenant_admin()
+	if isinstance(settings, str):
+		try:
+			parsed = json.loads(settings)
+		except ValueError:
+			frappe.throw(_("Invalid UOM settings JSON payload."), frappe.ValidationError)
+	else:
+		parsed = settings
+	try:
+		normalized = normalize_uom_overrides(parsed, strict=True)
+	except ValueError as exc:
+		frappe.throw(_(str(exc)), frappe.ValidationError)
+
+	set_default(UOM_SETTINGS_DEFAULT_KEY, json.dumps(normalized, sort_keys=True), parent="__default")
+	record_admin_audit(
+		"Inventory",
+		"UOM Precision Settings Updated",
+		f"Updated precision rules for {len(normalized)} UOM(s)",
+		target=UOM_SETTINGS_DEFAULT_KEY,
+	)
+	frappe.db.commit()
+	return {
+		**get_effective_uom_settings_payload(normalized),
+		"can_edit": True,
+	}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -110,10 +178,21 @@ def get_stock_ledger(
 		for r in frappe.get_all("Netryx Warehouse", fields=["name", "warehouse_code"])
 	} if rows else {}
 
+	uom_overrides = load_uom_precision_overrides()
 	for r in rows:
+		uom_label = r.get("uom") or "Nos"
+		rule = get_uom_rule(uom_label, settings=uom_overrides)
+		qty_raw = flt(r.get("qty_delta"), 6)
+		bal_raw = flt(r.get("balance_qty_after"), 6)
 		r["posting_datetime"] = str(r["posting_datetime"])
 		r["item_code"] = item_codes.get(r["item"], r["item"])
 		r["warehouse_code"] = wh_codes.get(r["warehouse"], r["warehouse"])
+		r["uom_precision"] = rule["precision"]
+		r["must_be_whole_number"] = rule["must_be_whole_number"]
+		r["qty_delta"] = coerce_quantity_value(qty_raw)
+		r["balance_qty_after"] = coerce_quantity_value(bal_raw)
+		r["qty_display"] = format_quantity(qty_raw)
+		r["balance_display"] = format_quantity(bal_raw)
 
 	return {"rows": rows, "total": total}
 
@@ -153,6 +232,8 @@ def list_stock_transfers(
 	for r in rows:
 		r["posting_date"] = str(r["posting_date"])
 		r["modified"] = str(r["modified"])
+		r["total_qty"] = coerce_quantity_value(flt(r.get("total_qty"), 6))
+		r["total_qty_display"] = format_quantity(flt(r.get("total_qty"), 6))
 	return {"rows": rows, "total": total, "can_edit": ctx["role_mode"] in ("admin", "super")}
 
 
@@ -283,6 +364,8 @@ def list_stock_adjustments(
 	for r in rows:
 		r["posting_date"] = str(r["posting_date"])
 		r["modified"] = str(r["modified"])
+		r["total_qty"] = coerce_quantity_value(flt(r.get("total_qty"), 6))
+		r["total_qty_display"] = format_quantity(flt(r.get("total_qty"), 6))
 	return {"rows": rows, "total": total, "can_edit": ctx["role_mode"] in ("admin", "super")}
 
 

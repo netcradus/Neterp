@@ -12,6 +12,14 @@ import frappe
 from frappe import _
 from frappe.utils import flt, now_datetime
 
+from netryx.inventory.uom_precision import (
+	coerce_quantity_value,
+	format_quantity,
+	get_uom_rule,
+	load_uom_precision_overrides,
+	validate_quantity_for_uom,
+)
+
 SLE_DOCTYPE = "Netryx Stock Ledger Entry"
 ITEM_DOCTYPE = "Netryx Item"
 WAREHOUSE_DOCTYPE = "Netryx Warehouse"
@@ -96,22 +104,31 @@ def get_stock_balances(
 		tuple(params),
 		as_dict=True,
 	)
+	uom_overrides = load_uom_precision_overrides()
 	out = []
 	for r in rows:
-		qty = flt(r.qty_on_hand, 6)
-		reorder = flt(r.reorder_level, 6)
+		uom_label = r.uom or "Nos"
+		rule = get_uom_rule(uom_label, settings=uom_overrides)
+		qty_raw = flt(r.qty_on_hand, 6)
+		reorder_raw = flt(r.reorder_level, 6)
+		qty = coerce_quantity_value(qty_raw)
+		reorder = coerce_quantity_value(reorder_raw)
 		out.append({
 			"item": r.item,
 			"item_code": r.item_code or r.item,
 			"item_name": r.item_name or r.item,
-			"uom": r.uom or "Nos",
+			"uom": uom_label,
+			"uom_precision": rule["precision"],
+			"must_be_whole_number": rule["must_be_whole_number"],
 			"warehouse": r.warehouse,
 			"warehouse_code": r.warehouse_code or r.warehouse,
 			"warehouse_name": r.warehouse_name or r.warehouse,
 			"qty_on_hand": qty,
+			"qty_display": format_quantity(qty_raw),
 			"stock_value": flt(r.stock_value, 2),
 			"reorder_level": reorder,
-			"low_stock": bool(reorder > 0 and qty <= reorder),
+			"reorder_display": format_quantity(reorder_raw),
+			"low_stock": bool(reorder_raw > 0 and qty_raw <= reorder_raw),
 			"last_movement": str(r.last_movement) if r.last_movement else None,
 		})
 	return out
@@ -134,6 +151,7 @@ def post_stock_entries(
 		return []
 
 	_lock_masters(entries)
+	uom_overrides = load_uom_precision_overrides()
 
 	running_balances: dict[tuple[str, str], float] = {}
 	net_by_pair: dict[tuple[str, str], float] = defaultdict(float)
@@ -175,6 +193,17 @@ def post_stock_entries(
 					),
 					frappe.ValidationError,
 				)
+			raw_qty = entry.get("qty_delta")
+			effective_uom = entry.get("uom") or item_meta.uom or "Nos"
+			try:
+				validate_quantity_for_uom(
+					raw_qty,
+					effective_uom,
+					settings=uom_overrides,
+					field_label="Stock quantity",
+				)
+			except ValueError as exc:
+				frappe.throw(_(str(exc)), frappe.ValidationError)
 
 		dup_filter = {
 			"voucher_doctype": voucher_doctype,

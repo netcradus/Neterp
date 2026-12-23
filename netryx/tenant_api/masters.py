@@ -16,6 +16,7 @@ from frappe.utils import cint, flt
 from netryx.customization.field_validation import build_validation_descriptor, validate_and_normalize_value
 from netryx.customization.registry import ALLOWED_LINK_TARGETS, FORM_REGISTRY
 from netryx.customization.schema import get_base_field_map, get_form_entry
+from netryx.inventory.uom_precision import get_uom_rule, load_uom_precision_overrides
 from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.guards import require_tenant_admin, require_tenant_member
 
@@ -712,4 +713,9 @@ def get_master_options() -> dict:
 		fields=["name", "item_code", "item_name", "uom", "is_stock_item", "standard_buy_rate", "default_warehouse"],
 		order_by="item_code asc",
 	)
+	uom_overrides = load_uom_precision_overrides()
+	for it in items:
+		rule = get_uom_rule(it.get("uom") or "Nos", settings=uom_overrides)
+		it["uom_precision"] = rule["precision"]
+		it["must_be_whole_number"] = rule["must_be_whole_number"]
 	return {"warehouses": warehouses, "items": items}

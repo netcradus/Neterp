@@ -5,6 +5,7 @@ import { Pagination } from '../../components/Pagination'
 import { StatusBadge } from '../../components/StatusBadge'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { apiGet } from '../../services/api'
+import { formatQty, isQuantityColumnKey } from '../Inventory/uomPrecision'
 
 const ACTIVITY_PAGE_SIZE = 20
 const INVENTORY_PAGE_SIZE = 50
@@ -235,7 +236,12 @@ export function ReportsPage() {
                   const summaryText = Object.entries(item.summary || {})
                     .filter(([k]) => k !== 'has_more')
                     .slice(0, 2)
-                    .map(([k, v]) => `${k.replaceAll('_', ' ')}: ${v}`)
+                    .map(([k, v]) => {
+                      const displayVal = (k === 'total_shortage_qty' || k === 'inward_qty' || k === 'outward_qty')
+                        ? formatQty(v)
+                        : v
+                      return `${k.replaceAll('_', ' ')}: ${displayVal}`
+                    })
                     .join(' • ')
                   return (
                     <button
@@ -433,7 +439,13 @@ export function ReportsPage() {
                       {rows.map((row, idx) => (
                         <tr key={idx}>
                           {columns.map((col) => (
-                            <td key={col.key}>{row[col.key] ?? '—'}</td>
+                            <td key={col.key}>
+                              {row[col.key] === null || row[col.key] === undefined
+                                ? '—'
+                                : isInventoryReport && isQuantityColumnKey(col.key)
+                                  ? formatQty(row[col.key])
+                                  : row[col.key]}
+                            </td>
                           ))}
                         </tr>
                       ))}
