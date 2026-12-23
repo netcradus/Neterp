@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from netryx.inventory.uom_precision import coerce_quantity_value
 from netryx.tenant_api.apps import _load_app_prefs
 from netryx.tenant_api.guards import (
 	ALL_MODULES,
@@ -662,13 +663,13 @@ def _report_stock_balances(
 	page_source = raw_rows[:limit]
 	page_rows = []
 	for b in page_source:
-		qty = flt(b.get("qty_on_hand"), 6)
-		reorder = flt(b.get("reorder_level"), 6)
+		qty_raw = flt(b.get("qty_on_hand"), 6)
+		reorder_raw = flt(b.get("reorder_level"), 6)
 		val = flt(b.get("stock_value"), 2)
-		is_low = bool(reorder > 0 and qty <= reorder)
+		is_low = bool(reorder_raw > 0 and qty_raw <= reorder_raw)
 		if is_low:
 			stock_status = "Low Stock"
-		elif qty == 0:
+		elif qty_raw == 0:
 			stock_status = "Zero"
 		else:
 			stock_status = "Healthy"
@@ -678,8 +679,8 @@ def _report_stock_balances(
 			"warehouse_code": b.get("warehouse_code") or b.get("warehouse") or "",
 			"warehouse_name": b.get("warehouse_name") or b.get("warehouse") or "",
 			"uom": b.get("uom") or "Nos",
-			"qty_on_hand": qty,
-			"reorder_level": reorder,
+			"qty_on_hand": coerce_quantity_value(qty_raw),
+			"reorder_level": coerce_quantity_value(reorder_raw),
 			"stock_value": val,
 			"stock_status": stock_status,
 			"last_movement": str(b.get("last_movement"))[:19] if b.get("last_movement") else "",
@@ -764,7 +765,7 @@ def _report_low_stock_items(
 	totals = totals_rows[0] if totals_rows else {}
 	total_rows = int(totals.get("low_stock_rows") or 0)
 	affected_skus = int(totals.get("affected_skus") or 0)
-	total_shortage = round(flt(totals.get("total_shortage_qty"), 6), 6)
+	total_shortage = coerce_quantity_value(round(flt(totals.get("total_shortage_qty"), 6), 6))
 
 	if not include_rows or total_rows == 0:
 		has_more = offset < total_rows if not include_rows else False
@@ -817,9 +818,9 @@ def _report_low_stock_items(
 			"item_name": r.get("item_name") or "",
 			"warehouse_code": r.get("warehouse_code") or "Unassigned",
 			"uom": r.get("uom") or "Nos",
-			"qty_on_hand": flt(r.get("qty_on_hand"), 6),
-			"reorder_level": flt(r.get("reorder_level"), 6),
-			"shortage_qty": flt(r.get("shortage_qty"), 6),
+			"qty_on_hand": coerce_quantity_value(flt(r.get("qty_on_hand"), 6)),
+			"reorder_level": coerce_quantity_value(flt(r.get("reorder_level"), 6)),
+			"shortage_qty": coerce_quantity_value(flt(r.get("shortage_qty"), 6)),
 			"last_movement": str(r.get("last_movement"))[:19] if r.get("last_movement") else "",
 		}
 		for r in page_source
@@ -972,11 +973,11 @@ def _report_stock_ledger(
 	outward_qty = 0.0
 	reversals = 0
 	for r in page_rows:
-		delta = flt(r.get("qty_delta"), 6)
-		if delta > 0:
-			inward_qty += delta
-		elif delta < 0:
-			outward_qty += abs(delta)
+		delta_raw = flt(r.get("qty_delta"), 6)
+		if delta_raw > 0:
+			inward_qty += delta_raw
+		elif delta_raw < 0:
+			outward_qty += abs(delta_raw)
 		is_rev = bool(int(r.get("is_reversal") or 0))
 		if is_rev:
 			reversals += 1
@@ -987,8 +988,8 @@ def _report_stock_ledger(
 			"uom": r.get("uom") or "Nos",
 			"voucher_doctype": r.get("voucher_doctype") or "",
 			"voucher_name": r.get("voucher_name") or "",
-			"qty_delta": delta,
-			"balance_qty_after": flt(r.get("balance_qty_after"), 6),
+			"qty_delta": coerce_quantity_value(delta_raw),
+			"balance_qty_after": coerce_quantity_value(flt(r.get("balance_qty_after"), 6)),
 			"valuation_rate": flt(r.get("valuation_rate"), 4),
 			"stock_value_delta": flt(r.get("stock_value_delta"), 2),
 			"is_reversal": "Yes" if is_rev else "No",
@@ -1012,8 +1013,8 @@ def _report_stock_ledger(
 		},
 		"summary": {
 			"rows_returned": len(rows),
-			"inward_qty": round(inward_qty, 6),
-			"outward_qty": round(outward_qty, 6),
+			"inward_qty": coerce_quantity_value(round(inward_qty, 6)),
+			"outward_qty": coerce_quantity_value(round(outward_qty, 6)),
 			"reversals": reversals,
 			"has_more": has_more,
 		},

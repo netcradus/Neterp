@@ -4,6 +4,11 @@ from frappe.model.document import Document
 from frappe.utils import flt, today
 
 from netryx.inventory.stock_ledger import post_stock_entries, reverse_stock_entries
+from netryx.inventory.uom_precision import (
+	coerce_quantity_value,
+	load_uom_precision_overrides,
+	validate_quantity_for_uom,
+)
 
 
 class NetryxStockTransfer(Document):
@@ -23,6 +28,7 @@ class NetryxStockTransfer(Document):
 		if not self.items:
 			frappe.throw(_("Add at least one item line to transfer."))
 
+		uom_overrides = load_uom_precision_overrides()
 		total_qty = 0.0
 		for idx, row in enumerate(self.items, start=1):
 			qty = flt(row.qty, 6)
@@ -41,11 +47,20 @@ class NetryxStockTransfer(Document):
 			row.item_code = item_doc.item_code
 			row.item_name = item_doc.item_name
 			row.uom = item_doc.uom or "Nos"
+			try:
+				row.qty = validate_quantity_for_uom(
+					row.qty,
+					row.uom,
+					settings=uom_overrides,
+					field_label=f"Row {idx} transfer quantity",
+				)
+			except ValueError as exc:
+				frappe.throw(_(str(exc)), frappe.ValidationError)
 			if not flt(row.valuation_rate):
 				row.valuation_rate = flt(item_doc.standard_buy_rate)
-			total_qty += qty
+			total_qty += flt(row.qty, 6)
 
-		self.total_qty = flt(total_qty, 6)
+		self.total_qty = coerce_quantity_value(flt(total_qty, 6))
 		if self.docstatus == 0:
 			self.status = "Draft"
 
