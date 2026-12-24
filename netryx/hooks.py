@@ -74,9 +74,32 @@ web_include_css = "/assets/netryx/css/netryx.css"
 # home_page = "login"
 
 # website user home page (by Role)
-# role_home_page = {
-# 	"Role": "home_page"
-# }
+role_home_page = {
+    "Netryx Super Admin": "/netryx",
+    "Netryx Tenant Admin": "/tenant",
+    "Netryx Tenant Staff": "/tenant",
+    "Tenant Admin": "/tenant",
+    "Tenant Staff": "/tenant",
+}
+
+fixtures = [
+    {
+        "dt": "Role",
+        "filters": [
+            [
+                "name",
+                "in",
+                [
+                    "Netryx Super Admin",
+                    "Netryx Tenant Admin",
+                    "Netryx Tenant Staff",
+                    "Tenant Admin",
+                    "Tenant Staff",
+                ],
+            ]
+        ],
+    }
+]
 
 # Setup Wizard
 # ------------
@@ -190,6 +213,21 @@ web_include_css = "/assets/netryx/css/netryx.css"
 # 	}
 # }
 
+# Netryx workflow engine: gate documents that have an Active tenant workflow.
+# Handlers return immediately for DocTypes without an active workflow (cached lookup).
+doc_events = {
+	"*": {
+		"validate": "netryx.workflow_engine.engine.on_document_validate",
+		"before_submit": "netryx.workflow_engine.engine.on_document_before_submit",
+		"on_cancel": "netryx.workflow_engine.engine.on_document_cancel",
+		"on_trash": "netryx.workflow_engine.engine.on_document_trash",
+	},
+	"Comment": {
+		"before_save": "netryx.tenant_api.audit.protect_audit_comment",
+		"on_trash": "netryx.tenant_api.audit.protect_audit_comment",
+	},
+}
+
 # Scheduled Tasks
 # ---------------
 
@@ -210,6 +248,12 @@ web_include_css = "/assets/netryx/css/netryx.css"
 # 		"netryx.tasks.monthly"
 # 	],
 # }
+
+scheduler_events = {
+	"hourly": [
+		"netryx.workflow_engine.engine.scheduled_escalation_check",
+	],
+}
 
 # Testing
 # -------
@@ -317,53 +361,3 @@ add_to_apps_screen = [
         "sequence_id": 0,
     }
 ]
-
-# Tenant and Super Admin role-based routing
-role_home_page = {
-    "Netryx Super Admin": "/netryx",
-    "Netryx Tenant Admin": "/tenant",
-    "Netryx Tenant Staff": "/tenant",
-    "Tenant Admin": "/tenant",
-    "Tenant Staff": "/tenant",
-}
-
-# Required Netryx roles
-fixtures = [
-    {
-        "dt": "Role",
-        "filters": [
-            [
-                "name",
-                "in",
-                [
-                    "Netryx Super Admin",
-                    "Netryx Tenant Admin",
-                    "Netryx Tenant Staff",
-                    "Tenant Admin",
-                    "Tenant Staff",
-                ],
-            ]
-        ],
-    }
-]
-
-# Tenant workflow and audit events
-doc_events = {
-    "*": {
-        "validate": "netryx.workflow_engine.engine.on_document_validate",
-        "before_submit": "netryx.workflow_engine.engine.on_document_before_submit",
-        "on_cancel": "netryx.workflow_engine.engine.on_document_cancel",
-        "on_trash": "netryx.workflow_engine.engine.on_document_trash",
-    },
-    "Comment": {
-        "before_save": "netryx.tenant_api.audit.protect_audit_comment",
-        "on_trash": "netryx.tenant_api.audit.protect_audit_comment",
-    },
-}
-
-# Scheduled workflow escalation
-scheduler_events = {
-    "hourly": [
-        "netryx.workflow_engine.engine.scheduled_escalation_check",
-    ],
-}

@@ -454,6 +454,8 @@ def _stages(request) -> list[dict]:
 
 
 def _lock(doctype: str, name: str) -> None:
+	if doctype not in ENGINE_DOCTYPES:
+		frappe.throw(_("Invalid workflow engine DocType lock target."), frappe.PermissionError)
 	frappe.db.sql(f"select name from `tab{doctype}` where name=%s for update", name)
 
 

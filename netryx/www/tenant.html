@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ page_title }}</title>
+    <link rel="icon" href="{{ favicon }}" />
+    {% for css_url in entry_css %}
+    <link rel="stylesheet" href="{{ css_url }}" />
+    {% endfor %}
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      window.frappe = window.frappe || {};
+    </script>
+    <!-- csrf_token -->
+    <script id="netryx-boot" type="application/json">{{ netryx_boot_json }}</script>
+    {% if entry_js %}
+    <script type="module" src="{{ entry_js }}"></script>
+    {% else %}
+    <main style="font-family:system-ui,sans-serif;padding:40px;max-width:560px;margin:40px auto">
+      <h1>Tenant Admin UI Build Missing</h1>
+      <p>Run <code>npm run build</code> inside <code>tenant-admin-ui/</code> to compile the production bundle.</p>
+    </main>
+    {% endif %}
+  </body>
+</html>

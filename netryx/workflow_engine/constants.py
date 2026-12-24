@@ -55,6 +55,10 @@ WORKFLOW_DOCTYPE_MODULES: dict[str, str] = {
 	"Netryx Supplier Invoice": "Finance",
 	"Netryx Stock Transfer": "Inventory",
 	"Netryx Stock Adjustment": "Inventory",
+	"Netryx Customer": "Sales",
+	"Netryx Supplier": "Purchasing",
+	"Netryx Item": "Inventory",
+	"Netryx Warehouse": "Inventory",
 }
 
 MODULES = ("Sales", "Purchasing", "Inventory", "Finance", "General")

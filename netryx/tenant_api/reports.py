@@ -1,12 +1,16 @@
 """Tenant Operational & Administrative Reports APIs."""
 
 import csv
+import datetime
 import io
+import re
 from collections import Counter
 
 import frappe
 from frappe import _
+from frappe.utils import flt
 
+from netryx.inventory.uom_precision import coerce_quantity_value
 from netryx.tenant_api.apps import _load_app_prefs
 from netryx.tenant_api.guards import (
 	ALL_MODULES,
@@ -19,7 +23,98 @@ from netryx.tenant_api.guards import (
 	require_tenant_admin,
 )
 
-VALID_REPORT_TYPES = ("user_directory", "app_usage", "workflow_approvals", "subscription_storage")
+ADMIN_REPORT_TYPES = ("user_directory", "app_usage", "workflow_approvals", "subscription_storage")
+INVENTORY_REPORT_TYPES = ("stock_balances", "low_stock_items", "stock_ledger")
+VALID_REPORT_TYPES = ADMIN_REPORT_TYPES + INVENTORY_REPORT_TYPES
+
+SLE_DOCTYPE = "Netryx Stock Ledger Entry"
+ITEM_DOCTYPE = "Netryx Item"
+WAREHOUSE_DOCTYPE = "Netryx Warehouse"
+
+ISO_DATE_RE = re.compile(r"\A\d{4}-\d{2}-\d{2}\Z")
+DEFAULT_LEDGER_LIMIT = 50
+MAX_LEDGER_LIMIT = 200
+MAX_OFFSET = 1_000_000
+MAX_FILTER_LENGTH = 120
+
+
+def _validate_iso_date(value: object, label: str) -> str | None:
+	if value in (None, ""):
+		return None
+	if not isinstance(value, str):
+		raise ValueError(f"{label} must be in YYYY-MM-DD format.")
+	clean = value.strip()
+	if not clean:
+		return None
+	if not ISO_DATE_RE.match(clean):
+		raise ValueError(f"{label} must be in YYYY-MM-DD format.")
+	try:
+		datetime.date.fromisoformat(clean)
+	except ValueError:
+		raise ValueError(f"{label} is not a valid calendar date.") from None
+	return clean
+
+
+def _validate_date_range(from_date: object, to_date: object) -> tuple[str | None, str | None]:
+	clean_from = _validate_iso_date(from_date, "From date")
+	clean_to = _validate_iso_date(to_date, "To date")
+	if clean_from and clean_to and clean_from > clean_to:
+		raise ValueError("From date cannot be after To date.")
+	return clean_from, clean_to
+
+
+def _validate_text_filter(value: object, label: str) -> str | None:
+	if value is None:
+		return None
+	if not isinstance(value, str):
+		raise ValueError(f"{label} must be plain text.")
+	clean = value.strip()
+	if not clean:
+		return None
+	if len(clean) > MAX_FILTER_LENGTH:
+		raise ValueError(f"{label} must be {MAX_FILTER_LENGTH} characters or fewer.")
+	return clean
+
+
+def _validate_pagination(
+	limit: object,
+	offset: object,
+	*,
+	default_limit: int = DEFAULT_LEDGER_LIMIT,
+	max_limit: int = MAX_LEDGER_LIMIT,
+) -> tuple[int, int]:
+	def _parse_int(raw: object, default: int, label: str) -> int:
+		if raw in (None, ""):
+			return default
+		if isinstance(raw, bool):
+			raise ValueError(f"{label} must be a whole number.")
+		try:
+			return int(raw)
+		except (TypeError, ValueError):
+			raise ValueError(f"{label} must be a whole number.") from None
+
+	page_limit = _parse_int(limit, default_limit, "Page length")
+	page_offset = _parse_int(offset, 0, "Page offset")
+	if not 1 <= page_limit <= max_limit:
+		raise ValueError(f"Page length must be between 1 and {max_limit}.")
+	if page_offset < 0:
+		raise ValueError("Page offset cannot be negative.")
+	if page_offset > MAX_OFFSET:
+		raise ValueError(f"Page offset cannot exceed {MAX_OFFSET}.")
+	return page_limit, page_offset
+
+
+def _next_day_start(iso_date: str) -> str:
+	next_day = datetime.date.fromisoformat(iso_date) + datetime.timedelta(days=1)
+	return f"{next_day.isoformat()} 00:00:00"
+
+
+def _inventory_tables_available() -> bool:
+	return (
+		bool(frappe.db.table_exists(SLE_DOCTYPE))
+		and bool(frappe.db.table_exists(ITEM_DOCTYPE))
+		and bool(frappe.db.table_exists(WAREHOUSE_DOCTYPE))
+	)
 
 
 def _safe_csv_cell(val: object) -> str:
@@ -333,14 +428,615 @@ def _report_subscription_storage() -> dict:
 	}
 
 
+def _balance_where_clause(
+	item: str | None,
+	warehouse: str | None,
+	search: str | None,
+) -> tuple[str, list]:
+	conditions = ["1=1"]
+	params: list = []
+	if item:
+		conditions.append("sle.item = %s")
+		params.append(item)
+	if warehouse:
+		conditions.append("sle.warehouse = %s")
+		params.append(warehouse)
+	if search:
+		pat = f"%{search}%"
+		conditions.append(
+			"(it.item_code LIKE %s OR it.item_name LIKE %s "
+			"OR wh.warehouse_code LIKE %s OR wh.warehouse_name LIKE %s)"
+		)
+		params.extend([pat, pat, pat, pat])
+	return " AND ".join(conditions), params
+
+
+def _low_stock_union_sql(
+	item: str | None,
+	warehouse: str | None,
+	search: str | None,
+) -> tuple[str, list]:
+	ledger_conditions = ["it.status = 'Active'", "it.is_stock_item = 1"]
+	ledger_params: list = []
+	if item:
+		ledger_conditions.append("sle.item = %s")
+		ledger_params.append(item)
+	if warehouse:
+		ledger_conditions.append("sle.warehouse = %s")
+		ledger_params.append(warehouse)
+	if search:
+		pat = f"%{search}%"
+		ledger_conditions.append(
+			"(it.item_code LIKE %s OR it.item_name LIKE %s "
+			"OR wh.warehouse_code LIKE %s OR wh.warehouse_name LIKE %s)"
+		)
+		ledger_params.extend([pat, pat, pat, pat])
+	ledger_where = " AND ".join(ledger_conditions)
+
+	zero_conditions = [
+		"it.status = 'Active'",
+		"it.is_stock_item = 1",
+		"COALESCE(it.reorder_level, 0) > 0",
+	]
+	zero_params: list = []
+	if item:
+		zero_conditions.append("it.name = %s")
+		zero_params.append(item)
+	if warehouse:
+		zero_conditions.append("it.default_warehouse = %s")
+		zero_params.append(warehouse)
+	if search:
+		pat = f"%{search}%"
+		zero_conditions.append(
+			"(it.item_code LIKE %s OR it.item_name LIKE %s OR COALESCE(wh.warehouse_code, '') LIKE %s)"
+		)
+		zero_params.extend([pat, pat, pat])
+	not_exists_sql = f"sle2.item = it.name"
+	if warehouse:
+		not_exists_sql += " AND sle2.warehouse = %s"
+		zero_params.append(warehouse)
+	zero_conditions.append(
+		f"NOT EXISTS (SELECT 1 FROM `tab{SLE_DOCTYPE}` sle2 WHERE {not_exists_sql})"
+	)
+	zero_where = " AND ".join(zero_conditions)
+
+	sql = f"""
+		SELECT
+			sle.item AS item,
+			COALESCE(NULLIF(it.item_code, ''), sle.item) AS item_code,
+			COALESCE(it.item_name, sle.item) AS item_name,
+			COALESCE(NULLIF(wh.warehouse_code, ''), sle.warehouse) AS warehouse_code,
+			COALESCE(NULLIF(it.uom, ''), 'Nos') AS uom,
+			ROUND(COALESCE(SUM(sle.qty_delta), 0), 6) AS qty_on_hand,
+			ROUND(COALESCE(it.reorder_level, 0), 6) AS reorder_level,
+			ROUND(GREATEST(0, COALESCE(it.reorder_level, 0) - ROUND(COALESCE(SUM(sle.qty_delta), 0), 6)), 6) AS shortage_qty,
+			MAX(sle.posting_datetime) AS last_movement
+		FROM `tab{SLE_DOCTYPE}` sle
+		INNER JOIN `tab{ITEM_DOCTYPE}` it ON it.name = sle.item
+		LEFT JOIN `tab{WAREHOUSE_DOCTYPE}` wh ON wh.name = sle.warehouse
+		WHERE {ledger_where}
+		GROUP BY sle.item, sle.warehouse, it.item_code, it.item_name, it.uom, it.reorder_level, wh.warehouse_code
+		HAVING COALESCE(it.reorder_level, 0) > 0
+			AND ROUND(COALESCE(SUM(sle.qty_delta), 0), 6) <= COALESCE(it.reorder_level, 0)
+
+		UNION ALL
+
+		SELECT
+			it.name AS item,
+			COALESCE(NULLIF(it.item_code, ''), it.name) AS item_code,
+			COALESCE(it.item_name, '') AS item_name,
+			COALESCE(NULLIF(wh.warehouse_code, ''), NULLIF(it.default_warehouse, ''), 'Unassigned') AS warehouse_code,
+			COALESCE(NULLIF(it.uom, ''), 'Nos') AS uom,
+			0 AS qty_on_hand,
+			ROUND(COALESCE(it.reorder_level, 0), 6) AS reorder_level,
+			ROUND(COALESCE(it.reorder_level, 0), 6) AS shortage_qty,
+			NULL AS last_movement
+		FROM `tab{ITEM_DOCTYPE}` it
+		LEFT JOIN `tab{WAREHOUSE_DOCTYPE}` wh ON wh.name = it.default_warehouse
+		WHERE {zero_where}
+	"""
+	return sql, ledger_params + zero_params
+
+
+def _report_stock_balances(
+	item: str | None = None,
+	warehouse: str | None = None,
+	search: str | None = None,
+	limit: int = DEFAULT_LEDGER_LIMIT,
+	offset: int = 0,
+	*,
+	include_rows: bool = True,
+) -> dict:
+	columns = [
+		{"key": "item_code", "label": "Item Code"},
+		{"key": "item_name", "label": "Item Name"},
+		{"key": "warehouse_code", "label": "Warehouse Code"},
+		{"key": "warehouse_name", "label": "Warehouse Name"},
+		{"key": "uom", "label": "UOM"},
+		{"key": "qty_on_hand", "label": "On Hand Qty"},
+		{"key": "reorder_level", "label": "Reorder Level"},
+		{"key": "stock_value", "label": "Stock Value"},
+		{"key": "stock_status", "label": "Status"},
+		{"key": "last_movement", "label": "Last Movement"},
+	]
+	empty_pagination = {
+		"limit": limit,
+		"offset": offset,
+		"returned": 0,
+		"total": 0,
+		"has_more": False,
+		"strategy": "sql_limit_offset",
+		"is_complete": True,
+		"truncated": False,
+	}
+	if not _inventory_tables_available():
+		return {
+			"columns": columns,
+			"rows": [],
+			"available": False,
+			"pagination": empty_pagination,
+			"summary": {"total_rows": 0, "total_skus": 0, "total_value": 0.0, "low_stock_count": 0},
+		}
+
+	where_sql, where_params = _balance_where_clause(item, warehouse, search)
+	totals_rows = frappe.db.sql(
+		f"""
+		SELECT
+			COUNT(*) AS total_rows,
+			COUNT(DISTINCT b.item) AS total_skus,
+			COALESCE(SUM(b.stock_value), 0) AS total_value,
+			COALESCE(SUM(CASE WHEN b.reorder_level > 0 AND b.qty_on_hand <= b.reorder_level THEN 1 ELSE 0 END), 0) AS low_stock_count
+		FROM (
+			SELECT
+				sle.item,
+				COALESCE(it.reorder_level, 0) AS reorder_level,
+				ROUND(COALESCE(SUM(sle.qty_delta), 0), 6) AS qty_on_hand,
+				COALESCE(SUM(sle.stock_value_delta), 0) AS stock_value
+			FROM `tab{SLE_DOCTYPE}` sle
+			LEFT JOIN `tab{ITEM_DOCTYPE}` it ON it.name = sle.item
+			LEFT JOIN `tab{WAREHOUSE_DOCTYPE}` wh ON wh.name = sle.warehouse
+			WHERE {where_sql}
+			GROUP BY sle.item, sle.warehouse, it.reorder_level
+		) b
+		""",
+		tuple(where_params),
+		as_dict=True,
+	)
+	totals = totals_rows[0] if totals_rows else {}
+	total_rows = int(totals.get("total_rows") or 0)
+	total_skus = int(totals.get("total_skus") or 0)
+	total_value = round(flt(totals.get("total_value"), 2), 2)
+	low_stock_count = int(totals.get("low_stock_count") or 0)
+
+	if not include_rows or total_rows == 0:
+		has_more = offset < total_rows if not include_rows else False
+		truncated = has_more or offset > 0
+		return {
+			"columns": columns,
+			"rows": [],
+			"available": True,
+			"pagination": {
+				"limit": limit,
+				"offset": offset,
+				"returned": 0,
+				"total": total_rows,
+				"has_more": has_more,
+				"strategy": "sql_limit_offset",
+				"is_complete": not truncated,
+				"truncated": truncated,
+			},
+			"summary": {
+				"total_rows": total_rows,
+				"total_skus": total_skus,
+				"total_value": total_value,
+				"low_stock_count": low_stock_count,
+			},
+		}
+
+	raw_rows = frappe.db.sql(
+		f"""
+		SELECT
+			sle.item,
+			it.item_code,
+			it.item_name,
+			it.uom,
+			COALESCE(it.reorder_level, 0) AS reorder_level,
+			sle.warehouse,
+			wh.warehouse_code,
+			wh.warehouse_name,
+			ROUND(COALESCE(SUM(sle.qty_delta), 0), 6) AS qty_on_hand,
+			COALESCE(SUM(sle.stock_value_delta), 0) AS stock_value,
+			MAX(sle.posting_datetime) AS last_movement
+		FROM `tab{SLE_DOCTYPE}` sle
+		LEFT JOIN `tab{ITEM_DOCTYPE}` it ON it.name = sle.item
+		LEFT JOIN `tab{WAREHOUSE_DOCTYPE}` wh ON wh.name = sle.warehouse
+		WHERE {where_sql}
+		GROUP BY sle.item, sle.warehouse, it.item_code, it.item_name, it.uom,
+		         it.reorder_level, wh.warehouse_code, wh.warehouse_name
+		ORDER BY it.item_code ASC, wh.warehouse_code ASC, sle.item ASC, sle.warehouse ASC
+		LIMIT %s OFFSET %s
+		""",
+		tuple([*where_params, limit + 1, offset]),
+		as_dict=True,
+	)
+	has_more = len(raw_rows) > limit
+	page_source = raw_rows[:limit]
+	page_rows = []
+	for b in page_source:
+		qty_raw = flt(b.get("qty_on_hand"), 6)
+		reorder_raw = flt(b.get("reorder_level"), 6)
+		val = flt(b.get("stock_value"), 2)
+		is_low = bool(reorder_raw > 0 and qty_raw <= reorder_raw)
+		if is_low:
+			stock_status = "Low Stock"
+		elif qty_raw == 0:
+			stock_status = "Zero"
+		else:
+			stock_status = "Healthy"
+		page_rows.append({
+			"item_code": b.get("item_code") or b.get("item") or "",
+			"item_name": b.get("item_name") or b.get("item") or "",
+			"warehouse_code": b.get("warehouse_code") or b.get("warehouse") or "",
+			"warehouse_name": b.get("warehouse_name") or b.get("warehouse") or "",
+			"uom": b.get("uom") or "Nos",
+			"qty_on_hand": coerce_quantity_value(qty_raw),
+			"reorder_level": coerce_quantity_value(reorder_raw),
+			"stock_value": val,
+			"stock_status": stock_status,
+			"last_movement": str(b.get("last_movement"))[:19] if b.get("last_movement") else "",
+		})
+
+	has_more = has_more or (offset + len(page_rows)) < total_rows
+	truncated = has_more or offset > 0
+
+	return {
+		"columns": columns,
+		"rows": page_rows,
+		"available": True,
+		"pagination": {
+			"limit": limit,
+			"offset": offset,
+			"returned": len(page_rows),
+			"total": total_rows,
+			"has_more": has_more,
+			"strategy": "sql_limit_offset",
+			"is_complete": not truncated,
+			"truncated": truncated,
+		},
+		"summary": {
+			"total_rows": total_rows,
+			"total_skus": total_skus,
+			"total_value": total_value,
+			"low_stock_count": low_stock_count,
+		},
+	}
+
+
+def _report_low_stock_items(
+	item: str | None = None,
+	warehouse: str | None = None,
+	search: str | None = None,
+	limit: int = DEFAULT_LEDGER_LIMIT,
+	offset: int = 0,
+	*,
+	include_rows: bool = True,
+) -> dict:
+	columns = [
+		{"key": "item_code", "label": "Item Code"},
+		{"key": "item_name", "label": "Item Name"},
+		{"key": "warehouse_code", "label": "Warehouse Code"},
+		{"key": "uom", "label": "UOM"},
+		{"key": "qty_on_hand", "label": "On Hand Qty"},
+		{"key": "reorder_level", "label": "Reorder Level"},
+		{"key": "shortage_qty", "label": "Shortage Qty"},
+		{"key": "last_movement", "label": "Last Movement"},
+	]
+	empty_pagination = {
+		"limit": limit,
+		"offset": offset,
+		"returned": 0,
+		"total": 0,
+		"has_more": False,
+		"strategy": "sql_limit_offset",
+		"is_complete": True,
+		"truncated": False,
+	}
+	if not _inventory_tables_available():
+		return {
+			"columns": columns,
+			"rows": [],
+			"available": False,
+			"pagination": empty_pagination,
+			"summary": {"low_stock_rows": 0, "affected_skus": 0, "total_shortage_qty": 0.0},
+		}
+
+	union_sql, union_params = _low_stock_union_sql(item, warehouse, search)
+	totals_rows = frappe.db.sql(
+		f"""
+		SELECT
+			COUNT(*) AS low_stock_rows,
+			COUNT(DISTINCT ls.item) AS affected_skus,
+			COALESCE(SUM(ls.shortage_qty), 0) AS total_shortage_qty
+		FROM ({union_sql}) ls
+		""",
+		tuple(union_params),
+		as_dict=True,
+	)
+	totals = totals_rows[0] if totals_rows else {}
+	total_rows = int(totals.get("low_stock_rows") or 0)
+	affected_skus = int(totals.get("affected_skus") or 0)
+	total_shortage = coerce_quantity_value(round(flt(totals.get("total_shortage_qty"), 6), 6))
+
+	if not include_rows or total_rows == 0:
+		has_more = offset < total_rows if not include_rows else False
+		truncated = has_more or offset > 0
+		return {
+			"columns": columns,
+			"rows": [],
+			"available": True,
+			"pagination": {
+				"limit": limit,
+				"offset": offset,
+				"returned": 0,
+				"total": total_rows,
+				"has_more": has_more,
+				"strategy": "sql_limit_offset",
+				"is_complete": not truncated,
+				"truncated": truncated,
+			},
+			"summary": {
+				"low_stock_rows": total_rows,
+				"affected_skus": affected_skus,
+				"total_shortage_qty": total_shortage,
+			},
+		}
+
+	raw_rows = frappe.db.sql(
+		f"""
+		SELECT
+			ls.item,
+			ls.item_code,
+			ls.item_name,
+			ls.warehouse_code,
+			ls.uom,
+			ls.qty_on_hand,
+			ls.reorder_level,
+			ls.shortage_qty,
+			ls.last_movement
+		FROM ({union_sql}) ls
+		ORDER BY ls.shortage_qty DESC, ls.item_code ASC, ls.warehouse_code ASC, ls.item ASC
+		LIMIT %s OFFSET %s
+		""",
+		tuple([*union_params, limit + 1, offset]),
+		as_dict=True,
+	)
+	has_more = len(raw_rows) > limit
+	page_source = raw_rows[:limit]
+	page_rows = [
+		{
+			"item_code": r.get("item_code") or r.get("item") or "",
+			"item_name": r.get("item_name") or "",
+			"warehouse_code": r.get("warehouse_code") or "Unassigned",
+			"uom": r.get("uom") or "Nos",
+			"qty_on_hand": coerce_quantity_value(flt(r.get("qty_on_hand"), 6)),
+			"reorder_level": coerce_quantity_value(flt(r.get("reorder_level"), 6)),
+			"shortage_qty": coerce_quantity_value(flt(r.get("shortage_qty"), 6)),
+			"last_movement": str(r.get("last_movement"))[:19] if r.get("last_movement") else "",
+		}
+		for r in page_source
+	]
+	has_more = has_more or (offset + len(page_rows)) < total_rows
+	truncated = has_more or offset > 0
+
+	return {
+		"columns": columns,
+		"rows": page_rows,
+		"available": True,
+		"pagination": {
+			"limit": limit,
+			"offset": offset,
+			"returned": len(page_rows),
+			"total": total_rows,
+			"has_more": has_more,
+			"strategy": "sql_limit_offset",
+			"is_complete": not truncated,
+			"truncated": truncated,
+		},
+		"summary": {
+			"low_stock_rows": total_rows,
+			"affected_skus": affected_skus,
+			"total_shortage_qty": total_shortage,
+		},
+	}
+
+
+def _report_stock_ledger(
+	from_date: str | None = None,
+	to_date: str | None = None,
+	item: str | None = None,
+	warehouse: str | None = None,
+	search: str | None = None,
+	limit: int = DEFAULT_LEDGER_LIMIT,
+	offset: int = 0,
+) -> dict:
+	columns = [
+		{"key": "posting_datetime", "label": "Posting Time"},
+		{"key": "item_code", "label": "Item Code"},
+		{"key": "warehouse_code", "label": "Warehouse Code"},
+		{"key": "uom", "label": "UOM"},
+		{"key": "voucher_doctype", "label": "Voucher Type"},
+		{"key": "voucher_name", "label": "Voucher"},
+		{"key": "qty_delta", "label": "Qty Change"},
+		{"key": "balance_qty_after", "label": "Balance After"},
+		{"key": "valuation_rate", "label": "Valuation Rate"},
+		{"key": "stock_value_delta", "label": "Value Change"},
+		{"key": "is_reversal", "label": "Reversal"},
+		{"key": "posted_by", "label": "Posted By"},
+		{"key": "remarks", "label": "Remarks"},
+	]
+	empty_pagination = {
+		"limit": limit,
+		"offset": offset,
+		"returned": 0,
+		"has_more": False,
+		"strategy": "sql_limit_offset",
+		"is_complete": True,
+		"truncated": False,
+	}
+	if not _inventory_tables_available():
+		return {
+			"columns": columns,
+			"rows": [],
+			"available": False,
+			"pagination": empty_pagination,
+			"summary": {"rows_returned": 0, "inward_qty": 0.0, "outward_qty": 0.0, "reversals": 0, "has_more": False},
+		}
+
+	filters: list = []
+	if item:
+		filters.append(["item", "=", item])
+	if warehouse:
+		filters.append(["warehouse", "=", warehouse])
+	if from_date:
+		filters.append(["posting_datetime", ">=", f"{from_date} 00:00:00"])
+	if to_date:
+		filters.append(["posting_datetime", "<", _next_day_start(to_date)])
+
+	or_filters = None
+	if search:
+		pattern = f"%{search}%"
+		or_filters = [
+			[SLE_DOCTYPE, "voucher_name", "like", pattern],
+			[SLE_DOCTYPE, "voucher_doctype", "like", pattern],
+			[SLE_DOCTYPE, "item", "like", pattern],
+			[SLE_DOCTYPE, "warehouse", "like", pattern],
+			[SLE_DOCTYPE, "remarks", "like", pattern],
+		]
+
+	raw_rows = frappe.get_all(
+		SLE_DOCTYPE,
+		filters=filters,
+		or_filters=or_filters,
+		fields=[
+			"name",
+			"posting_datetime",
+			"item",
+			"warehouse",
+			"uom",
+			"voucher_doctype",
+			"voucher_name",
+			"qty_delta",
+			"balance_qty_after",
+			"valuation_rate",
+			"stock_value_delta",
+			"is_reversal",
+			"reversal_of",
+			"posted_by",
+			"remarks",
+		],
+		order_by="posting_datetime desc, creation desc",
+		limit_start=offset,
+		limit_page_length=limit + 1,
+	)
+	has_more = len(raw_rows) > limit
+	page_rows = raw_rows[:limit]
+
+	used_item_ids = sorted({r.get("item") for r in page_rows if r.get("item")})
+	used_wh_ids = sorted({r.get("warehouse") for r in page_rows if r.get("warehouse")})
+	item_codes = (
+		{
+			r.name: r.item_code
+			for r in frappe.get_all(
+				ITEM_DOCTYPE,
+				filters={"name": ["in", used_item_ids]},
+				fields=["name", "item_code"],
+			)
+		}
+		if used_item_ids
+		else {}
+	)
+	wh_codes = (
+		{
+			r.name: r.warehouse_code
+			for r in frappe.get_all(
+				WAREHOUSE_DOCTYPE,
+				filters={"name": ["in", used_wh_ids]},
+				fields=["name", "warehouse_code"],
+			)
+		}
+		if used_wh_ids
+		else {}
+	)
+
+	rows = []
+	inward_qty = 0.0
+	outward_qty = 0.0
+	reversals = 0
+	for r in page_rows:
+		delta_raw = flt(r.get("qty_delta"), 6)
+		if delta_raw > 0:
+			inward_qty += delta_raw
+		elif delta_raw < 0:
+			outward_qty += abs(delta_raw)
+		is_rev = bool(int(r.get("is_reversal") or 0))
+		if is_rev:
+			reversals += 1
+		rows.append({
+			"posting_datetime": str(r.get("posting_datetime"))[:19] if r.get("posting_datetime") else "",
+			"item_code": item_codes.get(r.get("item"), r.get("item") or ""),
+			"warehouse_code": wh_codes.get(r.get("warehouse"), r.get("warehouse") or ""),
+			"uom": r.get("uom") or "Nos",
+			"voucher_doctype": r.get("voucher_doctype") or "",
+			"voucher_name": r.get("voucher_name") or "",
+			"qty_delta": coerce_quantity_value(delta_raw),
+			"balance_qty_after": coerce_quantity_value(flt(r.get("balance_qty_after"), 6)),
+			"valuation_rate": flt(r.get("valuation_rate"), 4),
+			"stock_value_delta": flt(r.get("stock_value_delta"), 2),
+			"is_reversal": "Yes" if is_rev else "No",
+			"posted_by": r.get("posted_by") or "",
+			"remarks": r.get("remarks") or "",
+		})
+
+	truncated = has_more or offset > 0
+	return {
+		"columns": columns,
+		"rows": rows,
+		"available": True,
+		"pagination": {
+			"limit": limit,
+			"offset": offset,
+			"returned": len(rows),
+			"has_more": has_more,
+			"strategy": "sql_limit_offset",
+			"is_complete": not truncated,
+			"truncated": truncated,
+		},
+		"summary": {
+			"rows_returned": len(rows),
+			"inward_qty": coerce_quantity_value(round(inward_qty, 6)),
+			"outward_qty": coerce_quantity_value(round(outward_qty, 6)),
+			"reversals": reversals,
+			"has_more": has_more,
+		},
+	}
+
+
 @frappe.whitelist(methods=["GET"])
 def get_reports_overview(from_date: str | None = None, to_date: str | None = None) -> dict:
-	"""Return high-level summary cards across all tenant administrative reports."""
+	"""Return high-level summary cards across tenant administrative and inventory reports."""
 	require_tenant_admin()
-	users_rep = _report_user_directory(from_date, to_date)
+	try:
+		clean_from, clean_to = _validate_date_range(from_date, to_date)
+	except ValueError as exc:
+		frappe.throw(_(str(exc)), frappe.ValidationError)
+
+	users_rep = _report_user_directory(clean_from, clean_to)
 	apps_rep = _report_app_usage()
-	wf_rep = _report_workflow_approvals(from_date, to_date)
+	wf_rep = _report_workflow_approvals(clean_from, clean_to)
 	sub_rep = _report_subscription_storage()
+	bal_rep = _report_stock_balances(include_rows=False)
+	low_rep = _report_low_stock_items(include_rows=False)
+	ledger_rep = _report_stock_ledger(from_date=clean_from, to_date=clean_to, limit=DEFAULT_LEDGER_LIMIT, offset=0)
 
 	return {
 		"catalog": [
@@ -348,6 +1044,11 @@ def get_reports_overview(from_date: str | None = None, to_date: str | None = Non
 			{"id": "app_usage", "title": "Application Adoption", "summary": apps_rep["summary"]},
 			{"id": "workflow_approvals", "title": "Workflow & Approvals", "summary": wf_rep["summary"]},
 			{"id": "subscription_storage", "title": "Subscription & Storage Quota", "summary": sub_rep["summary"]},
+		],
+		"inventory_catalog": [
+			{"id": "stock_balances", "title": "Stock Balances", "summary": bal_rep["summary"]},
+			{"id": "low_stock_items", "title": "Low Stock Items", "summary": low_rep["summary"]},
+			{"id": "stock_ledger", "title": "Stock Ledger", "summary": ledger_rep["summary"]},
 		],
 		"default_report": {
 			"report_type": "user_directory",
@@ -357,12 +1058,30 @@ def get_reports_overview(from_date: str | None = None, to_date: str | None = Non
 	}
 
 
+def _resolve_csv_metadata(report_type: str, pagination: dict | None) -> tuple[str, bool, bool]:
+	"""Return (csv_scope, csv_is_complete, is_truncated) for a report result."""
+	page_meta = pagination or {}
+	is_truncated = bool(page_meta.get("truncated"))
+	if report_type not in INVENTORY_REPORT_TYPES:
+		return "complete", True, False
+	has_more = bool(page_meta.get("has_more"))
+	offset = int(page_meta.get("offset") or 0)
+	is_partial = is_truncated or has_more or offset > 0
+	csv_scope = "page" if is_partial else "complete"
+	return csv_scope, not is_partial, is_truncated
+
+
 @frappe.whitelist(methods=["GET"])
 def run_report(
 	report_type: str = "user_directory",
 	from_date: str | None = None,
 	to_date: str | None = None,
 	status: str | None = None,
+	item: str | None = None,
+	warehouse: str | None = None,
+	search: str | None = None,
+	limit: int = DEFAULT_LEDGER_LIMIT,
+	offset: int = 0,
 ) -> dict:
 	"""Execute a specific tenant-scoped report and return rows plus sanitized CSV data."""
 	require_tenant_admin()
@@ -371,17 +1090,56 @@ def run_report(
 	if clean_type not in VALID_REPORT_TYPES:
 		frappe.throw(_("Invalid report type: {0}").format(clean_type))
 
+	try:
+		clean_from, clean_to = _validate_date_range(from_date, to_date)
+		clean_item = _validate_text_filter(item, "Item filter")
+		clean_warehouse = _validate_text_filter(warehouse, "Warehouse filter")
+		clean_search = _validate_text_filter(search, "Search filter")
+		clean_limit, clean_offset = _validate_pagination(limit, offset)
+	except ValueError as exc:
+		frappe.throw(_(str(exc)), frappe.ValidationError)
+
 	if clean_type == "user_directory":
-		result = _report_user_directory(from_date, to_date)
+		result = _report_user_directory(clean_from, clean_to)
 	elif clean_type == "app_usage":
 		result = _report_app_usage()
 	elif clean_type == "workflow_approvals":
-		result = _report_workflow_approvals(from_date, to_date, status_filter=(status or "").strip() or None)
-	else:
+		result = _report_workflow_approvals(clean_from, clean_to, status_filter=(status or "").strip() or None)
+	elif clean_type == "subscription_storage":
 		result = _report_subscription_storage()
+	elif clean_type == "stock_balances":
+		result = _report_stock_balances(
+			item=clean_item,
+			warehouse=clean_warehouse,
+			search=clean_search,
+			limit=clean_limit,
+			offset=clean_offset,
+		)
+	elif clean_type == "low_stock_items":
+		result = _report_low_stock_items(
+			item=clean_item,
+			warehouse=clean_warehouse,
+			search=clean_search,
+			limit=clean_limit,
+			offset=clean_offset,
+		)
+	else:
+		result = _report_stock_ledger(
+			from_date=clean_from,
+			to_date=clean_to,
+			item=clean_item,
+			warehouse=clean_warehouse,
+			search=clean_search,
+			limit=clean_limit,
+			offset=clean_offset,
+		)
 
+	csv_scope, csv_is_complete, is_truncated = _resolve_csv_metadata(clean_type, result.get("pagination"))
 	return {
 		"report_type": clean_type,
+		"csv_scope": csv_scope,
+		"csv_is_complete": csv_is_complete,
+		"is_truncated": is_truncated,
 		**result,
 		"csv": _build_csv(result["columns"], result["rows"]),
 	}
