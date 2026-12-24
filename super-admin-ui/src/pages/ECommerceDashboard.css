@@ -1849,3 +1849,258 @@ html:not([data-theme="dark"]) .ec-page .ec-section .ec-card {
     transform: none;
   }
 }
+/* E-Commerce overview KPI card alignment */
+.ec-page .ec-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 18px;
+}
+
+.ec-page .ec-kpi {
+  min-width: 0;
+  min-height: 154px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+@media (max-width: 1100px) {
+  .ec-page .ec-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .ec-page .ec-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.ecm-period-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ecm-border, rgba(255,255,255,.1));
+  border-radius: 10px;
+  background: var(--ecm-panel, rgba(255,255,255,.035));
+}
+
+.ecm-period-switch button {
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 13px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.ecm-period-switch button.active {
+  color: #fff;
+  background: #f47721;
+}
+/* E-Commerce dashboard KPI refinement */
+.ec-page .ec-kpi-grid {
+  gap: 16px;
+  align-items: stretch;
+}
+
+.ec-page .ec-kpi {
+  min-height: 158px;
+  padding: 20px;
+  border: 1px solid var(--ec-border, rgba(128,128,128,.2));
+  border-radius: 15px;
+  isolation: isolate;
+  transition: transform .2s ease, border-color .2s ease,
+              box-shadow .2s ease;
+}
+
+.ec-page .ec-kpi::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--kpi-accent, #f47721);
+  opacity: .9;
+}
+
+.ec-page .ec-kpi-orange { --kpi-accent: #f47721; }
+.ec-page .ec-kpi-blue { --kpi-accent: #5598e8; }
+.ec-page .ec-kpi-green { --kpi-accent: #28ad7a; }
+.ec-page .ec-kpi-purple { --kpi-accent: #9875dc; }
+
+.ec-page .ec-kpi-top {
+  min-height: 34px;
+  align-items: center;
+}
+
+.ec-page .ec-kpi-label {
+  color: var(--ec-muted);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .15px;
+}
+
+.ec-page .ec-kpi-icon {
+  width: 37px;
+  height: 37px;
+  border-radius: 11px;
+  font-size: 18px;
+  background: color-mix(in srgb, var(--kpi-accent) 13%, transparent);
+  color: var(--kpi-accent);
+}
+
+.ec-page .ec-kpi-value {
+  margin: 17px 0 12px;
+  font-size: clamp(25px, 2.3vw, 31px);
+  line-height: 1.15;
+  letter-spacing: -1.1px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.ec-page .ec-kpi-bottom {
+  margin-top: auto;
+  min-height: 18px;
+}
+
+.ec-page .ec-kpi-bottom .ec-muted {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.ec-page .ec-kpi-decoration {
+  width: 115px;
+  height: 115px;
+  right: -48px;
+  bottom: -70px;
+  background: color-mix(in srgb, var(--kpi-accent) 12%, transparent);
+  filter: blur(9px);
+  pointer-events: none;
+}
+
+.ec-page .ec-kpi:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--kpi-accent) 55%, transparent);
+  box-shadow: 0 9px 24px rgba(0,0,0,.09);
+}
+
+.ec-page .ec-kpi:focus-visible {
+  outline: 2px solid #f47721;
+  outline-offset: 3px;
+}
+
+.ec-page .ec-section-heading {
+  align-items: end;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.ec-page .ec-section-heading > div:first-child {
+  min-width: 0;
+}
+
+.ec-page .ec-section-heading h2 {
+  letter-spacing: -.45px;
+}
+
+@media (max-width: 760px) {
+  .ec-page .ec-kpi-grid {
+    gap: 12px;
+  }
+
+  .ec-page .ec-kpi {
+    min-height: 145px;
+    padding: 16px;
+  }
+
+  .ec-page .ec-section-heading {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .ec-page .ec-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ec-page .ec-kpi {
+    min-height: 140px;
+    padding: 14px;
+  }
+
+  .ec-page .ec-kpi-value {
+    font-size: 24px;
+  }
+
+  .ec-page .ec-kpi-label {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 360px) {
+  .ec-page .ec-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-page .ec-kpi {
+    transition: none;
+  }
+
+  .ec-page .ec-kpi:hover {
+    transform: none;
+  }
+}
+
+/* Five-card E-Commerce dashboard KPI layout */
+.ec-page .ec-kpi-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+  .ec-page .ec-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .ec-page .ec-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .ec-page .ec-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Store Passbook KPI */
+.ec-page .ec-kpi-passbook {
+  border-color: rgba(244, 119, 33, .38);
+  background: linear-gradient(145deg, #282018, #171720);
+}
+
+.ec-page .ec-kpi-passbook .ec-kpi-value {
+  color: #ff9b50;
+  font-size: 23px;
+  letter-spacing: -.5px;
+}
+
+.ec-page .ec-kpi-passbook .ec-kpi-label {
+  color: #ffb477;
+}
+
+.ec-page .ec-kpi-passbook:hover {
+  border-color: #f47721;
+  box-shadow: 0 12px 32px rgba(244, 119, 33, .15);
+}
+
+.ec-page .ec-kpi-passbook:focus-visible {
+  outline: 2px solid #f47721;
+  outline-offset: 3px;
+}

@@ -1,18 +1,19 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Netryx</title>
-<link rel="icon" href="/assets/netryx/images/netryx-icon-512.png">
-<link rel="stylesheet" href="/assets/netryx/super-admin/super-admin.css?v=20261221-2">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Netryx Super Admin</title>
+  <link rel="stylesheet" href="/assets/netryx/super-admin/super-admin.css">
 </head>
 <body>
-<script>
-var frappe=window.frappe=window.frappe||{};
-</script>
-<!-- csrf_token -->
-<div id="super-admin-root"></div>
-<script type="module" src="/assets/netryx/super-admin/super-admin.js?v=20261221-2"></script>
+  <div id="super-admin-root"></div>
+
+  <script>
+    window.frappe = window.frappe || {};
+  </script>
+  <!-- csrf_token -->
+  <script id="netryx-boot" type="application/json">{{ netryx_boot_json }}</script>
+  <script type="module" src="/assets/netryx/super-admin/super-admin.js"></script>
 </body>
 </html>
