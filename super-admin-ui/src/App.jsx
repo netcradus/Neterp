@@ -1,3 +1,4 @@
+import FinanceDashboard from './pages/FinanceDashboard'
 
 import Announcements from './pages/Announcements'
 import PlatformTeam from './pages/PlatformTeam'
@@ -12,8 +13,13 @@ import Plans from './pages/Plans'
 import Billing from './pages/Billing'
 import SectorPacks from './pages/SectorPacks'
 import ECommerceDashboard from './pages/ECommerceDashboard'
+import ECommercePassbook from './pages/ECommercePassbook'
+import ECommerceRevenueLedger from './pages/ECommerceRevenueLedger'
+import ECommerceModulePage from './pages/ECommerceModulePage'
+import ECommerceModuleBook from './pages/ECommerceModuleBook'
 import RetailDashboard from './pages/RetailDashboard'
-import FinanceDashboard from './pages/FinanceDashboard'
+import RetailPassbook from './pages/RetailPassbook'
+import RetailRevenueLedger from './pages/RetailRevenueLedger'
 import EducationDashboard from './pages/EducationDashboard'
 import HealthcareDashboard from './pages/HealthcareDashboard'
 import RealEstateDashboard from './pages/RealEstateDashboard'
@@ -76,7 +82,9 @@ export default function App() {
           onSectorChange={setSelectedSector}
         />
 
-        {isSuperAdmin && activePage === 'sec:Banking & Payments:Dashboard' ? (
+        {isSuperAdmin && activePage === 'sec:Finance & Accounting:Dashboard' ? (
+          <FinanceDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Banking & Payments:Dashboard' ? (
           <BankingDashboard onNavigate={navigate} />
         ) : isSuperAdmin && activePage === 'sec:Sales & CRM:Dashboard' ? (
           <SalesCRMDashboard onNavigate={navigate} />
@@ -90,12 +98,52 @@ export default function App() {
           <HealthcareDashboard onNavigate={navigate} />
         ) : isSuperAdmin && activePage === 'sec:School / Education:Dashboard' ? (
           <EducationDashboard onNavigate={navigate} />
-        ) : isSuperAdmin && activePage === 'sec:Finance & Accounting:Dashboard' ? (
-          <FinanceDashboard onNavigate={navigate} />
         ) : isSuperAdmin && activePage === 'sec:Retail:Dashboard' ? (
           <RetailDashboard onNavigate={navigate} />
         ) : isSuperAdmin && activePage === 'sec:E-Commerce:Dashboard' ? (
           <ECommerceDashboard onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:E-Commerce:Passbook' ? (
+          <ECommercePassbook onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:E-Commerce:RevenueLedger' ? (
+          <ECommerceRevenueLedger onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Retail:Passbook' ? (
+          <RetailPassbook onNavigate={navigate} />
+        ) : isSuperAdmin && activePage === 'sec:Retail:RevenueLedger' ? (
+          <RetailRevenueLedger onNavigate={navigate} />
+        ) : isSuperAdmin && /^sec:Retail:(Products|Customers|Sales|Inventory|Purchases|Returns)Book$/.test(activePage) ? (
+          <ECommerceModuleBook
+            module={activePage.split(':')[2].replace(/Book$/, '')}
+            sector="Retail"
+            onNavigate={navigate}
+          />
+        ) : isSuperAdmin && /^sec:Retail:(Products|Customers|Sales|Inventory|Purchases|Returns)$/.test(activePage) ? (
+          <ECommerceModulePage
+            module={activePage.split(':')[2]}
+            sector="Retail"
+            onNavigate={navigate}
+          />
+        ) : isSuperAdmin && /^sec:E-Commerce:(Products|Customers|Orders|Payments|Returns|Inventory)Book$/.test(activePage) ? (
+          <ECommerceModuleBook
+            module={activePage.split(':')[2].replace(/Book$/, '')}
+            onNavigate={navigate}
+          />
+        ) : isSuperAdmin && /^sec:E-Commerce:(Products|Customers|Orders|Payments|Returns|Inventory)$/.test(activePage) ? (
+          <ECommerceModulePage
+            module={activePage.split(':')[2]}
+            onNavigate={navigate}
+          />
+        ) : isSuperAdmin && /^sec:Sales & CRM:(Leads|Opportunities|Customers|Sales|Activities & Follow-ups)Book$/.test(activePage) ? (
+          <ECommerceModuleBook
+            module={activePage.split(':')[2].replace(/Book$/, '')}
+            sector="Sales & CRM"
+            onNavigate={navigate}
+          />
+        ) : isSuperAdmin && /^sec:Sales & CRM:(Leads|Opportunities|Customers|Sales|Activities & Follow-ups)$/.test(activePage) ? (
+          <ECommerceModulePage
+            module={activePage.split(':')[2]}
+            sector="Sales & CRM"
+            onNavigate={navigate}
+          />
         ) : isSuperAdmin && activePage === 'sa:Dashboard' ? (
           <Dashboard onNavigate={navigate} />
         ) : isSuperAdmin && activePage === 'sa:Tenants' ? (

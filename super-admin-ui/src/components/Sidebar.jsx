@@ -2,10 +2,10 @@ import { useState } from 'react'
 
 const sectors = {
   'E-Commerce': ['Products', 'Customers', 'Orders', 'Payments', 'Returns', 'Inventory'],
-  Retail: ['Products', 'Customers', 'Sales', 'Inventory'],
+  Retail: ['Products', 'Customers', 'Sales', 'Inventory', 'Purchases', 'Returns'],
   'Finance & Accounting': ['Accounts', 'Invoices', 'Expenses', 'Payments', 'Reports'],
   'Banking & Payments': ['Bank Accounts', 'Reconciliation', 'Payments'],
-  'Sales & CRM': ['Leads', 'Opportunities', 'Customers', 'Sales'],
+  'Sales & CRM': ['Leads', 'Opportunities', 'Customers', 'Sales', 'Activities & Follow-ups'],
   'Purchasing & Procurement': ['Suppliers', 'Purchase Requests', 'Purchase Orders', 'Goods Receipt', 'Payments'],
   'Inventory & Warehouse': ['Products', 'Warehouses', 'Stock', 'Receiving & Dispatch'],
   'Real Estate': ['Properties', 'Units', 'Tenants', 'Leases', 'Maintenance'],
@@ -39,6 +39,8 @@ const moreItems = [
   'Platform team',
   'System health',
 ]
+
+
 
 const applications = [
   ['main:Chat', 'Chat'],
@@ -199,6 +201,8 @@ export default function Sidebar({
                   activePage={activePage} onNavigate={navigate}/>
               ))}
 
+
+
               <NavGroup label="More" open={moreOpen}
                 onToggle={() => setMoreOpen((value) => !value)}>
                 {moreItems.map((label) => (
@@ -206,6 +210,7 @@ export default function Sidebar({
                     activePage={activePage} onNavigate={navigate}/>
                 ))}
               </NavGroup>
+
 
               <div className="nav-caption">MAIN</div>
               <NavLink id="main:Dashboard" label="Dashboard"

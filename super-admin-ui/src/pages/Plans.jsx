@@ -1,20 +1,7 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { apiGet, apiPost } from '../services/api'
 import './Plans.css'
-
-const initialPlans = [
-  { id: 1, name: 'Starter', description: 'Essential ERP tools for startups and small businesses.', users: 3, storage: 2, chat: false, custom: false, active: true, monthly: '299', quarterly: '852', halfYearly: '1615', yearly: '3050' },
-  { id: 2, name: 'Medium', description: 'Flexible ERP tools for growing businesses.', users: 10, storage: 5, chat: true, custom: false, active: true, monthly: '699', quarterly: '1992', halfYearly: '3775', yearly: '7130' },
-  { id: 3, name: 'Premium', description: 'Advanced ERP for expanding organizations.', users: 50, storage: 10, chat: true, custom: false, active: true, monthly: '1499', quarterly: '4272', halfYearly: '8095', yearly: '15290' },
-  { id: 4, name: 'Enterprise', description: 'Custom ERP solution for large organizations.', users: 'Custom', storage: 'Custom', chat: true, custom: true, active: true, monthly: '', quarterly: '', halfYearly: '', yearly: '' },
-]
-
-const initialAddons = [
-  { id: 1, name: 'Extra Storage', unit: 'Per 10 GB', price: 99, availability: 'All plans' },
-  { id: 2, name: 'Extra Users', unit: 'Per user', price: 49, availability: 'All plans' },
-  { id: 3, name: 'Chat', unit: 'Per tenant', price: 99, availability: 'Medium and above' },
-  { id: 4, name: 'Extra Sector', unit: 'Per sector', price: 149, availability: 'All plans' },
-]
 
 const emptyPlan = {
   name: '', description: '', users: 3, storage: 2,
@@ -32,8 +19,8 @@ const money = value =>
     : `₹${Number(value).toLocaleString('en-IN')}`
 
 export default function Plans() {
-  const [plans, setPlans] = useState(initialPlans)
-  const [addons, setAddons] = useState(initialAddons)
+  const [plans, setPlans] = useState([])
+  const [addons, setAddons] = useState([])
 
   const [planModal, setPlanModal] = useState(false)
   const [planId, setPlanId] = useState(null)
@@ -44,6 +31,42 @@ export default function Plans() {
   const [addonId, setAddonId] = useState(null)
   const [addonForm, setAddonForm] = useState(emptyAddon)
   const [addonError, setAddonError] = useState('')
+
+
+  const unwrap = response => response?.data ?? response
+  const toPlan = p => ({
+    id: p.name,
+    code: p.plan_code,
+    name: p.plan_name,
+    description: p.description || '',
+    users: p.custom_pricing ? 'Custom' : Number(p.user_limit),
+    storage: p.custom_pricing ? 'Custom' : Number(p.storage_limit_gb),
+    sectors: p.sector_limit,
+    chat: !!Number(p.allow_chat),
+    custom: !!Number(p.custom_pricing),
+    branding: !!Number(p.allow_custom_branding),
+    active: !!Number(p.enabled),
+    monthly: p.custom_pricing ? '' : String(p.monthly_price ?? ''),
+    quarterly: p.custom_pricing ? '' : String(p.quarterly_price ?? ''),
+    halfYearly: p.custom_pricing ? '' : String(p.half_yearly_price ?? ''),
+    yearly: p.custom_pricing ? '' : String(p.yearly_price ?? ''),
+  })
+  const toAddon = a => ({
+    id: a.name, name: a.addon_name, unit: a.unit,
+    price: a.price, availability: a.availability,
+  })
+  const loadPlans = async () => {
+    const response = await apiGet('list_plans')
+    setPlans((unwrap(response) || []).map(toPlan))
+  }
+  const loadAddons = async () => {
+    const response = await apiGet('list_addons')
+    setAddons((unwrap(response) || []).map(toAddon))
+  }
+  useEffect(() => {
+    loadPlans().catch(error => setPlanError(error.message || 'Unable to load plans.'))
+    loadAddons().catch(error => setAddonError(error.message || 'Unable to load add-ons.'))
+  }, [])
 
   const activeCount = useMemo(
     () => plans.filter(plan => plan.active).length,
@@ -72,49 +95,52 @@ export default function Plans() {
     }))
   }
 
-  const savePlan = event => {
+
+  const savePlan = async event => {
     event.preventDefault()
     const name = planForm.name.trim()
-
     if (!name) {
       setPlanError('Please enter a plan name.')
       return
     }
-
-    if (plans.some(plan =>
-      plan.name.toLowerCase() === name.toLowerCase() && plan.id !== planId
-    )) {
-      setPlanError('A plan with this name already exists.')
-      return
+    try {
+      const code = planForm.code || name.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '')
+      const payload = {
+        plan_code: code,
+        description: planForm.description,
+        user_limit: planForm.users === 'Custom' ? 0 : Number(planForm.users),
+        storage_limit_gb: planForm.storage === 'Custom' ? 0 : Number(planForm.storage),
+        sector_limit: planForm.sectors ?? 1,
+        allow_chat: planForm.chat ? 1 : 0,
+        allow_custom_branding: planForm.branding ? 1 : 0,
+        enabled: planForm.active ? 1 : 0,
+        custom_pricing: planForm.custom ? 1 : 0,
+        monthly_price: Number(planForm.monthly || 0),
+        quarterly_price: Number(planForm.quarterly || 0),
+        half_yearly_price: Number(planForm.halfYearly || 0),
+        yearly_price: Number(planForm.yearly || 0),
+      }
+      if (planId !== null) {
+        await apiPost('update_plan', { name: planId, payload: JSON.stringify(payload) })
+      } else {
+        await apiPost('create_plan', { payload: JSON.stringify({ ...payload, plan_name: name }) })
+      }
+      await loadPlans()
+      setPlanModal(false)
+    } catch (error) {
+      setPlanError(error.message || 'Unable to save plan.')
     }
-
-    const saved = {
-      ...planForm,
-      name,
-      users: planForm.users === 'Custom' ? 'Custom' : Number(planForm.users),
-      storage: planForm.storage === 'Custom' ? 'Custom' : Number(planForm.storage),
-      monthly: planForm.custom ? '' : planForm.monthly,
-      quarterly: planForm.custom ? '' : planForm.quarterly,
-      halfYearly: planForm.custom ? '' : planForm.halfYearly,
-      yearly: planForm.custom ? '' : planForm.yearly,
-    }
-
-    if (planId !== null) {
-      setPlans(previous => previous.map(plan =>
-        plan.id === planId ? { ...saved, id: planId } : plan
-      ))
-    } else {
-      setPlans(previous => [...previous, { ...saved, id: Date.now() }])
-    }
-
-    setPlanModal(false)
   }
 
-  const deletePlan = () => {
-    if (planId === null) return
-    if (!window.confirm('Delete this plan?')) return
-    setPlans(previous => previous.filter(plan => plan.id !== planId))
-    setPlanModal(false)
+  const deletePlan = async () => {
+    if (planId === null || !window.confirm('Delete this plan?')) return
+    try {
+      await apiPost('delete_plan', { name: planId })
+      await loadPlans()
+      setPlanModal(false)
+    } catch (error) {
+      setPlanError(error.message || 'Unable to delete plan.')
+    }
   }
 
   const openNewAddon = () => {
@@ -136,51 +162,52 @@ export default function Plans() {
     setAddonForm(previous => ({ ...previous, [name]: value }))
   }
 
-  const saveAddon = event => {
-    event.preventDefault()
 
+  const saveAddon = async event => {
+    event.preventDefault()
     if (!addonForm.name.trim() || !addonForm.unit.trim()) {
       setAddonError('Please enter the add-on name and unit.')
       return
     }
-
     if (addonForm.price === '' || Number(addonForm.price) < 0) {
       setAddonError('Please enter a valid price.')
       return
     }
-
-    const saved = {
-      ...addonForm,
-      name: addonForm.name.trim(),
-      unit: addonForm.unit.trim(),
-      price: Number(addonForm.price),
+    try {
+      const payload = {
+        addon_name: addonForm.name.trim(),
+        unit: addonForm.unit.trim(),
+        price: Number(addonForm.price),
+        availability: addonForm.availability,
+      }
+      await apiPost('save_addon', { name: addonId || undefined, payload: JSON.stringify(payload) })
+      await loadAddons()
+      setAddonModal(false)
+    } catch (error) {
+      setAddonError(error.message || 'Unable to save add-on.')
     }
-
-    if (addonId !== null) {
-      setAddons(previous => previous.map(addon =>
-        addon.id === addonId ? { ...saved, id: addonId } : addon
-      ))
-    } else {
-      setAddons(previous => [
-        ...previous,
-        { ...saved, id: Date.now() },
-      ])
-    }
-
-    setAddonModal(false)
   }
 
-  const deleteAddon = () => {
-    if (addonId === null) return
-    if (!window.confirm('Delete this add-on?')) return
-    setAddons(previous => previous.filter(addon => addon.id !== addonId))
-    setAddonModal(false)
+  const deleteAddon = async () => {
+    if (addonId === null || !window.confirm('Delete this add-on?')) return
+    try {
+      await apiPost('delete_addon', { name: addonId })
+      await loadAddons()
+      setAddonModal(false)
+    } catch (error) {
+      setAddonError(error.message || 'Unable to delete add-on.')
+    }
   }
 
-  const togglePlan = id => {
-    setPlans(previous => previous.map(plan =>
-      plan.id === id ? { ...plan, active: !plan.active } : plan
-    ))
+  const togglePlan = async id => {
+    const plan = plans.find(p => p.id === id)
+    if (!plan) return
+    try {
+      await apiPost('update_plan', { name: id, payload: JSON.stringify({ enabled: plan.active ? 0 : 1 }) })
+      await loadPlans()
+    } catch (error) {
+      window.alert(error.message || 'Unable to update plan.')
+    }
   }
 
   return (

@@ -37,6 +37,13 @@ const config = {
       38,
       "Completed sales",
       "green"
+    ],
+    [
+      "Activities & Follow-ups",
+      "◷",
+      12,
+      "Follow-ups due",
+      "orange"
     ]
   ],
   "hero": [
@@ -232,6 +239,37 @@ export default function SalesCRMDashboard({ onNavigate }) {
           </div>
         </article>
       </section>
+      <section className="ec-section">
+        <div className="ec-section-heading">
+          <div>
+            <span className="ec-eyebrow">CUSTOMER ENGAGEMENT</span>
+            <h2>Recent activities & follow-ups</h2>
+            <p>Keep track of customer conversations and upcoming actions.</p>
+          </div>
+          <button type="button" className="ec-period-control"
+            onClick={() => open("Activities & Follow-ups")}>
+            View all activities ↗
+          </button>
+        </div>
+        <article className="ec-card ec-panel">
+          <div className="ec-status-list">
+            {[
+              ["Follow up with new lead", "Today", "Due"],
+              ["Product discussion with customer", "Today", "Scheduled"],
+              ["Opportunity review meeting", "Tomorrow", "Upcoming"],
+              ["Call prospective customer", "Tomorrow", "Upcoming"]
+            ].map(([activity, date, status]) => (
+              <div className="ec-status-row" key={activity}>
+                <div className="ec-status-label">
+                  <span>{activity}</span>
+                  <strong>{date} · {status}</strong>
+                </div>
+              </div>
+            ))}
+          </div>
+        </article>
+      </section>
+
       <footer className="ec-dashboard-footer"><span><i/> Showing sample sector data</span></footer>
     </main>
   );
