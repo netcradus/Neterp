@@ -1,9 +1,12 @@
 """Server-side authentication, role resolution, and tenant isolation guards for Netryx."""
 
 from collections.abc import Iterable
+from contextlib import contextmanager
 
 import frappe
 from frappe import _
+
+from netryx.tenant_api.entitlement_policy import is_write_allowed, resolve_entitled_modules
 
 ROLE_SUPER_ADMIN = "Netryx Super Admin"
 ROLE_TENANT_ADMIN = "Netryx Tenant Admin"
@@ -38,6 +41,17 @@ ALL_MODULES = (
 	"Kanban Board",
 	"Task",
 	"Event",
+	"Files",
+	"Workflow & Approvals",
+	"Reports",
+)
+
+# Explicit baseline modules permitted when Netryx Tenant Entitlement exists with
+# status="Not Configured" and no module rows yet (never unlocks every module silently).
+DEFAULT_UNCONFIGURED_MODULES = (
+	"Dashboard",
+	"To Do",
+	"Calendar",
 	"Files",
 	"Workflow & Approvals",
 	"Reports",
@@ -177,6 +191,28 @@ def is_tenant_scoped_user(user: str) -> bool:
 	return bool(roles.intersection(tenant_roles))
 
 
+def assert_manageable_tenant_user_from_snapshot(
+	user: str,
+	snapshot: tuple[dict[str, int], dict[str, set[str]], list[str]],
+) -> None:
+	"""Revalidate that ``user`` is a manageable tenant user using a locked role snapshot."""
+	enabled_by_user, roles_by_user, custom_roles = snapshot
+	if not user or user not in enabled_by_user:
+		frappe.throw(_("User not found."), frappe.DoesNotExistError)
+	if user in PROTECTED_USERS:
+		frappe.throw(
+			_("This account belongs to the platform and cannot be modified by Tenant Admin."),
+			frappe.PermissionError,
+		)
+	user_roles = roles_by_user.get(user, set())
+	tenant_roles = TENANT_ADMIN_ROLES | TENANT_STAFF_ROLES | set(custom_roles)
+	if user_roles.intersection(PROTECTED_PLATFORM_ROLES) or not user_roles.intersection(tenant_roles):
+		frappe.throw(
+			_("This account belongs to the platform and cannot be modified by Tenant Admin."),
+			frappe.PermissionError,
+		)
+
+
 def assert_manageable_tenant_user(user: str) -> None:
 	"""Block Tenant Admin from reading, editing, or disabling platform or non-tenant accounts."""
 	if not user or not frappe.db.exists("User", user):
@@ -206,8 +242,107 @@ def validate_assignable_roles(roles: Iterable[str]) -> list[str]:
 	return cleaned
 
 
-def list_tenant_user_names(enabled_only: bool = False) -> list[str]:
-	"""Return all User docnames belonging to this tenant site (excluding platform users)."""
+def read_locked_user_role_snapshot(
+	*, include_admin: bool = False
+) -> tuple[dict[str, int], dict[str, set[str]], list[str]]:
+	"""Perform current locking reads in canonical order: tabRole -> tabUser -> tabHas Role.
+
+	Bypasses both MariaDB REPEATABLE-READ stale MVCC snapshots and Frappe's Redis
+	``roles`` hash cache. Must be called inside the caller's transaction (typically
+	while holding ``acquire_user_management_lock()``).
+	"""
+	custom_roles: list[str] = []
+	if frappe.db.table_exists("Role"):
+		rows = frappe.db.sql(
+			"""
+			SELECT name FROM `tabRole`
+			WHERE is_custom = 1 AND home_page = '/tenant' AND disabled = 0
+			ORDER BY name
+			FOR UPDATE
+			""",
+			pluck=True,
+		)
+		custom_roles = [
+			r
+			for r in rows
+			if r not in PROTECTED_PLATFORM_ROLES and r not in ("All", "Guest", "Administrator")
+		]
+
+	if include_admin:
+		user_rows = frappe.db.sql(
+			"""
+			SELECT name, enabled FROM `tabUser`
+			WHERE user_type = 'System User' AND name != 'Guest'
+			ORDER BY name
+			FOR UPDATE
+			""",
+			as_dict=True,
+		)
+	else:
+		user_rows = frappe.db.sql(
+			"""
+			SELECT name, enabled FROM `tabUser`
+			WHERE user_type = 'System User' AND name NOT IN ('Administrator', 'Guest')
+			ORDER BY name
+			FOR UPDATE
+			""",
+			as_dict=True,
+		)
+
+	enabled_by_user = {row["name"]: int(row.get("enabled") or 0) for row in user_rows}
+	roles_by_user: dict[str, set[str]] = {name: set() for name in enabled_by_user}
+
+	if enabled_by_user:
+		names = list(enabled_by_user.keys())
+		placeholders = ", ".join(["%s"] * len(names))
+		role_rows = frappe.db.sql(
+			f"""
+			SELECT parent, role FROM `tabHas Role`
+			WHERE parenttype = 'User' AND parent IN ({placeholders})
+			ORDER BY parent, name
+			FOR UPDATE
+			""",
+			tuple(names),
+			as_dict=True,
+		)
+		for row in role_rows:
+			parent = row.get("parent")
+			role = row.get("role")
+			if parent in roles_by_user and role:
+				roles_by_user[parent].add(role)
+
+	return enabled_by_user, roles_by_user, custom_roles
+
+
+def list_tenant_user_names(
+	enabled_only: bool = False,
+	*,
+	for_update: bool = False,
+	snapshot: tuple[dict[str, int], dict[str, set[str]], list[str]] | None = None,
+) -> list[str]:
+	"""Return all User docnames belonging to this tenant site (excluding platform users).
+
+	Pass ``for_update=True`` inside user-management transactions to perform fresh
+	locking reads in canonical order (``tabRole`` -> ``tabUser`` -> ``tabHas Role``).
+	"""
+	if for_update or snapshot is not None:
+		enabled_by_user, roles_by_user, custom_roles = (
+			snapshot if snapshot is not None else read_locked_user_role_snapshot()
+		)
+		target_role_set = TENANT_ADMIN_ROLES | TENANT_STAFF_ROLES | set(custom_roles)
+		result = []
+		for name, enabled in enabled_by_user.items():
+			if name in PROTECTED_USERS:
+				continue
+			if enabled_only and not enabled:
+				continue
+			user_roles = roles_by_user.get(name, set())
+			if user_roles.intersection(PROTECTED_PLATFORM_ROLES):
+				continue
+			if user_roles.intersection(target_role_set):
+				result.append(name)
+		return sorted(result)
+
 	target_roles = list(TENANT_ADMIN_ROLES | TENANT_STAFF_ROLES | set(get_custom_tenant_roles()))
 	candidate_names = set(
 		frappe.get_all(
@@ -242,34 +377,184 @@ def list_tenant_user_names(enabled_only: bool = False) -> list[str]:
 	return sorted(name for name in candidates if name not in protected)
 
 
-def get_entitlement_snapshot() -> dict:
-	"""Read the tenant's central entitlement mirror safely (returns sensible defaults if unconfigured)."""
+@contextmanager
+def acquire_user_management_lock(*, timeout: int = 30, blocking_timeout: int = 10):
+	"""Serialize tenant user quota and last-admin mutations per site."""
+	lock = frappe.cache.lock(
+		f"netryx:create-user:{frappe.local.site}",
+		timeout=timeout,
+		blocking_timeout=blocking_timeout,
+	)
+	if not lock.acquire(blocking=True):
+		frappe.throw(_("Another user update is in progress. Please retry."))
+	try:
+		yield
+	finally:
+		try:
+			lock.release()
+		except Exception:
+			pass
+
+
+def assert_not_last_active_tenant_admin(
+	target_user: str,
+	*,
+	for_update: bool = False,
+	snapshot: tuple[dict[str, int], dict[str, set[str]], list[str]] | None = None,
+) -> None:
+	"""Prevent deleting, disabling, or demoting the last active Tenant Admin account.
+
+	Pass ``for_update=True`` (or a pre-locked ``snapshot``) inside mutations to read
+	current committed ``User.enabled`` and ``Has Role`` rows without stale MVCC
+	snapshots or Redis ``roles`` cache.
+	"""
+	if for_update or snapshot is not None:
+		enabled_by_user, roles_by_user, _custom_roles = (
+			snapshot if snapshot is not None else read_locked_user_role_snapshot()
+		)
+		if not enabled_by_user.get(target_user):
+			return
+		target_roles = roles_by_user.get(target_user, set())
+		if not target_roles.intersection(TENANT_ADMIN_ROLES):
+			return
+		for candidate, enabled in enabled_by_user.items():
+			if candidate == target_user or candidate in PROTECTED_USERS or not enabled:
+				continue
+			candidate_roles = roles_by_user.get(candidate, set())
+			if candidate_roles.intersection(PROTECTED_PLATFORM_ROLES):
+				continue
+			if candidate_roles.intersection(TENANT_ADMIN_ROLES):
+				return
+		frappe.throw(
+			_("Cannot remove or deactivate the last active Tenant Admin account. Assign another active Tenant Admin first."),
+			frappe.ValidationError,
+		)
+
+	target_roles = set(frappe.get_roles(target_user))
+	if not target_roles.intersection(TENANT_ADMIN_ROLES):
+		return
+
+	active_tenant_users = list_tenant_user_names(enabled_only=True)
+	other_candidates = [u for u in active_tenant_users if u != target_user]
+	if other_candidates:
+		other_admins = frappe.get_all(
+			"Has Role",
+			filters={
+				"parenttype": "User",
+				"parent": ["in", other_candidates],
+				"role": ["in", list(TENANT_ADMIN_ROLES)],
+			},
+			pluck="parent",
+		)
+		if other_admins:
+			return
+
+	frappe.throw(
+		_("Cannot remove or deactivate the last active Tenant Admin account. Assign another active Tenant Admin first."),
+		frappe.ValidationError,
+	)
+
+
+def get_entitlement_snapshot(*, for_update: bool = False) -> dict:
+	"""Read the tenant's central entitlement mirror with an explicit fail-safe policy.
+
+	Policy:
+	- DocType missing -> fail-closed (no modules).
+	- Status Suspended / Expired -> fail-closed (no modules).
+	- Explicit module rows present -> strictly those modules.
+	- Status Active with empty module table -> all catalog modules (per DocType schema).
+	- Status Not Configured with empty module table -> explicit baseline modules only.
+	"""
 	if not frappe.db.exists("DocType", ENTITLEMENT_DOCTYPE):
 		return {
 			"tenant_id": frappe.local.site,
-			"plan": "Standard",
+			"plan": "Not Configured",
 			"status": "Not Configured",
+			"entitlement_mode": "missing",
 			"start_date": None,
 			"expiry_date": None,
 			"user_limit": 0,
 			"storage_limit_gb": 0.0,
-			"modules": list(ALL_MODULES),
+			"modules": [],
 			"last_synced_at": None,
 		}
 
-	doc = frappe.get_single(ENTITLEMENT_DOCTYPE)
-	modules = [row.module for row in (doc.get("modules") or []) if row.module]
+	if for_update:
+		doc = frappe.db.get_singles_dict(ENTITLEMENT_DOCTYPE, for_update=True) or {}
+		explicit_modules = (
+			frappe.db.sql(
+				"""
+				SELECT module FROM `tabNetryx Entitled Module`
+				WHERE parent = %s AND parenttype = %s AND parentfield = 'modules'
+				ORDER BY idx
+				FOR UPDATE
+				""",
+				(ENTITLEMENT_DOCTYPE, ENTITLEMENT_DOCTYPE),
+				pluck=True,
+			)
+			if frappe.db.table_exists("Netryx Entitled Module")
+			else []
+		)
+	else:
+		doc = frappe.get_single(ENTITLEMENT_DOCTYPE)
+		explicit_modules = [row.module for row in (doc.get("modules") or []) if row.module]
+
+	raw_status = doc.get("status")
+	status = raw_status if isinstance(raw_status, str) and raw_status else "Unknown"
+
+	effective_modules, entitlement_mode = resolve_entitled_modules(
+		status,
+		explicit_modules,
+		ALL_MODULES,
+		DEFAULT_UNCONFIGURED_MODULES,
+	)
+
 	return {
 		"tenant_id": doc.get("tenant_id") or frappe.local.site,
 		"plan": doc.get("plan") or "Not Assigned",
-		"status": doc.get("status") or "Not Configured",
+		"status": status,
+		"entitlement_mode": entitlement_mode,
 		"start_date": str(doc.get("start_date")) if doc.get("start_date") else None,
 		"expiry_date": str(doc.get("expiry_date")) if doc.get("expiry_date") else None,
 		"user_limit": int(doc.get("user_limit") or 0),
 		"storage_limit_gb": float(doc.get("storage_limit_gb") or 0.0),
-		"modules": modules or list(ALL_MODULES),
+		"modules": effective_modules,
 		"last_synced_at": str(doc.get("last_synced_at")) if doc.get("last_synced_at") else None,
 	}
+
+
+def require_active_entitlement(
+	ctx: dict | None = None,
+	*,
+	action: str = "modify tenant data",
+	for_update: bool = False,
+	entitlement: dict | None = None,
+) -> dict:
+	"""Block tenant write operations when entitlement status is Suspended, Expired, or invalid.
+
+	Preserves documented behavior:
+	- Super Admin is never blocked.
+	- Missing entitlement DocType (unmigrated/fresh site) and ``Not Configured`` remain allowed.
+	- ``Active`` remains allowed.
+	- ``Suspended``, ``Expired``, and unknown/invalid statuses raise ``frappe.PermissionError``.
+	"""
+	resolved_ctx = ctx if ctx is not None else require_tenant_admin()
+	if isinstance(resolved_ctx, dict) and resolved_ctx.get("role_mode") == "super":
+		return resolved_ctx
+
+	snapshot = entitlement if entitlement is not None else get_entitlement_snapshot(for_update=for_update)
+	if snapshot.get("entitlement_mode") == "missing":
+		return resolved_ctx
+
+	status = snapshot.get("status")
+	if not is_write_allowed(status):
+		frappe.throw(
+			_("This tenant workspace is {0}. You cannot {1} until the subscription is restored.").format(
+				status or "Unavailable", action
+			),
+			frappe.PermissionError,
+		)
+	return resolved_ctx
 
 
 def get_storage_usage_gb() -> float:
