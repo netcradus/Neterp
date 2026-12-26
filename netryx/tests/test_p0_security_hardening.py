@@ -532,10 +532,23 @@ class TestP0SecurityHardening(unittest.TestCase):
 				self.assertFalse(branding._is_safe_asset_url(bad))
 
 	def test_branding_content_signature_and_mime_validation(self):
-		branding._validate_image_content(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32, ".png", "image/png", "logo")
-		branding._validate_image_content(b"\xff\xd8\xff\xe0" + b"\x00" * 32, ".jpg", "image/jpeg", "logo")
-		branding._validate_image_content(b"RIFF\x10\x00\x00\x00WEBP" + b"\x00" * 16, ".webp", "image/webp", "logo")
-		branding._validate_image_content(b"\x00\x00\x01\x00\x01\x00" + b"\x00" * 16, ".ico", "image/x-icon", "favicon")
+		from PIL import Image
+
+		def _real_img_bytes(fmt: str) -> bytes:
+			buf = io.BytesIO()
+			img = Image.new("RGBA", (8, 8), (253, 112, 4, 255))
+			if fmt == "ICO":
+				img.save(buf, format="ICO", sizes=[(8, 8)])
+			elif fmt == "JPEG":
+				img.convert("RGB").save(buf, format="JPEG")
+			else:
+				img.save(buf, format=fmt)
+			return buf.getvalue()
+
+		branding._validate_image_content(_real_img_bytes("PNG"), ".png", "image/png", "logo")
+		branding._validate_image_content(_real_img_bytes("JPEG"), ".jpg", "image/jpeg", "logo")
+		branding._validate_image_content(_real_img_bytes("WEBP"), ".webp", "image/webp", "logo")
+		branding._validate_image_content(_real_img_bytes("ICO"), ".ico", "image/x-icon", "favicon")
 
 		# Spoofed SVG / HTML / wrong bytes / wrong MIME
 		for content, ext, mime, kind in (

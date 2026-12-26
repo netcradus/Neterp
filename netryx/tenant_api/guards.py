@@ -197,11 +197,9 @@ def assert_manageable_tenant_user_from_snapshot(
 ) -> None:
 	"""Revalidate that ``user`` is a manageable tenant user using a locked role snapshot."""
 	enabled_by_user, roles_by_user, custom_roles = snapshot
-	if not user or user not in enabled_by_user:
-		frappe.throw(_("User not found."), frappe.DoesNotExistError)
-	if user in PROTECTED_USERS:
+	if not user or user in PROTECTED_USERS or user not in enabled_by_user:
 		frappe.throw(
-			_("This account belongs to the platform and cannot be modified by Tenant Admin."),
+			_("This account belongs to the platform or is not manageable by Tenant Admin."),
 			frappe.PermissionError,
 		)
 	user_roles = roles_by_user.get(user, set())
@@ -224,9 +222,14 @@ def assert_manageable_tenant_user(user: str) -> None:
 		)
 
 
-def validate_assignable_roles(roles: Iterable[str]) -> list[str]:
+def validate_assignable_roles(
+	roles: Iterable[str],
+	*,
+	custom_roles: Iterable[str] | None = None,
+) -> list[str]:
 	"""Ensure Tenant Admin can only assign tenant-level roles and never escalate privileges."""
-	allowed_roles = set(ASSIGNABLE_TENANT_ROLES) | set(get_custom_tenant_roles())
+	resolved_custom = custom_roles if custom_roles is not None else get_custom_tenant_roles()
+	allowed_roles = set(ASSIGNABLE_TENANT_ROLES) | set(resolved_custom)
 	cleaned = []
 	for role in roles or []:
 		role_name = (role or "").strip()
@@ -393,7 +396,15 @@ def acquire_user_management_lock(*, timeout: int = 30, blocking_timeout: int = 1
 		try:
 			lock.release()
 		except Exception:
-			pass
+			# Log release failures (e.g., expired TTL or Redis disconnect) without
+			# masking an original exception or introducing a database commit.
+			try:
+				frappe.log_error(
+					title="Netryx user-management lock release failed",
+					message=frappe.get_traceback(),
+				)
+			except Exception:
+				pass
 
 
 def assert_not_last_active_tenant_admin(

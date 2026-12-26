@@ -1,5 +1,6 @@
 """Tenant Branding & Appearance APIs with validated file uploads."""
 
+import io
 import os
 import posixpath
 import re
@@ -7,6 +8,7 @@ from urllib.parse import unquote
 
 import frappe
 from frappe import _
+from PIL import Image, UnidentifiedImageError
 
 from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.auth import get_branding_snapshot
@@ -17,11 +19,26 @@ ALLOWED_LOGO_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 ALLOWED_FAVICON_EXTS = {".png", ".ico"}
 ALLOWED_LOGO_MIMES = {"image/png", "image/jpeg", "image/webp"}
 ALLOWED_FAVICON_MIMES = {"image/png", "image/x-icon", "image/vnd.microsoft.icon"}
+EXPECTED_FORMATS_BY_EXT = {
+	".png": {"PNG"},
+	".jpg": {"JPEG"},
+	".jpeg": {"JPEG"},
+	".webp": {"WEBP"},
+	".ico": {"ICO"},
+}
+EXPECTED_MIMES_BY_EXT = {
+	".png": {"image/png"},
+	".jpg": {"image/jpeg"},
+	".jpeg": {"image/jpeg"},
+	".webp": {"image/webp"},
+	".ico": {"image/x-icon", "image/vnd.microsoft.icon"},
+}
 MAX_BRANDING_BYTES = 2 * 1024 * 1024
-_ACTIVE_CONTENT_MARKERS = (b"<svg", b"<?xml", b"<!doctype", b"<html", b"<script")
+MAX_IMAGE_PIXELS = 4096 * 4096
+_ACTIVE_CONTENT_MARKERS = (b"<svg", b"<?xml", b"<!doctype", b"<html", b"<script", b"javascript:")
 
 
-def _is_safe_asset_url(url: str) -> bool:
+def _is_safe_asset_url(url: str, *, kind: str | None = None) -> bool:
 	if not url:
 		return True
 	if any(ch in url for ch in ("\x00", "\\", "?", "#")):
@@ -46,7 +63,34 @@ def _is_safe_asset_url(url: str) -> bool:
 	if not (normalized.startswith("/files/") or normalized.startswith("/assets/")):
 		return False
 	ext = os.path.splitext(normalized)[1].lower()
-	return ext in (ALLOWED_LOGO_EXTS | ALLOWED_FAVICON_EXTS)
+	if kind == "logo":
+		allowed_exts = ALLOWED_LOGO_EXTS
+	elif kind == "favicon":
+		allowed_exts = ALLOWED_FAVICON_EXTS
+	else:
+		allowed_exts = ALLOWED_LOGO_EXTS | ALLOWED_FAVICON_EXTS
+	return ext in allowed_exts
+
+
+def _is_safe_upload_filename(raw_filename: str) -> bool:
+	if not raw_filename or "\x00" in raw_filename or "/" in raw_filename or "\\" in raw_filename:
+		return False
+	if "\r" in raw_filename or "\n" in raw_filename:
+		return False
+	decoded = raw_filename
+	for _ in range(3):
+		nxt = unquote(decoded)
+		if nxt == decoded:
+			break
+		decoded = nxt
+	if any(ch in decoded for ch in ("\x00", "/", "\\", "\r", "\n")):
+		return False
+	base = os.path.basename(decoded)
+	if not base or base in (".", ".."):
+		return False
+	if ".." in decoded.split("/") or ".." in decoded.split("\\"):
+		return False
+	return True
 
 
 def _matches_image_signature(content: bytes, ext: str) -> bool:
@@ -61,26 +105,84 @@ def _matches_image_signature(content: bytes, ext: str) -> bool:
 	return False
 
 
-def _validate_image_content(content: bytes, ext: str, mimetype: str | None, kind: str) -> None:
-	head = content[:512].lower()
-	if any(marker in head for marker in _ACTIVE_CONTENT_MARKERS):
-		frappe.throw(_("Uploaded image contains unsupported active/markup content."), frappe.ValidationError)
-
+def _validate_image_content(content: bytes, ext: str, mimetype: str | None, kind: str) -> bytes:
+	"""Validate an uploaded image and return freshly re-encoded clean raster bytes."""
 	if not _matches_image_signature(content, ext):
 		frappe.throw(
 			_("Uploaded file content does not match the expected {0} image format.").format(ext),
 			frappe.ValidationError,
 		)
 
+	# Scan the full payload (not just the first 512 bytes) to reject embedded markup/polyglots.
+	lowered = content.lower()
+	if any(marker in lowered for marker in _ACTIVE_CONTENT_MARKERS):
+		frappe.throw(_("Uploaded image contains unsupported active/markup content."), frappe.ValidationError)
+
 	clean_mime = (mimetype or "").split(";", 1)[0].strip().lower()
-	allowed_mimes = ALLOWED_LOGO_MIMES if kind == "logo" else ALLOWED_FAVICON_MIMES
-	if clean_mime and clean_mime != "application/octet-stream" and clean_mime not in allowed_mimes:
+	allowed_kind_mimes = ALLOWED_LOGO_MIMES if kind == "logo" else ALLOWED_FAVICON_MIMES
+	expected_ext_mimes = EXPECTED_MIMES_BY_EXT.get(ext, set())
+	expected_mimes = allowed_kind_mimes & expected_ext_mimes
+	# application/octet-stream is permitted only because magic-byte, active-content,
+	# full Pillow decode/format checks, and clean re-encoding all execute for every upload.
+	if clean_mime and clean_mime != "application/octet-stream" and clean_mime not in expected_mimes:
 		frappe.throw(
-			_("Unsupported image MIME type ({0}). Allowed: {1}").format(
-				clean_mime, ", ".join(sorted(allowed_mimes))
+			_("Unsupported image MIME type ({0}) for {1}. Allowed: {2}").format(
+				clean_mime, ext, ", ".join(sorted(expected_mimes))
 			),
 			frappe.ValidationError,
 		)
+
+	expected_formats = EXPECTED_FORMATS_BY_EXT.get(ext, set())
+	try:
+		with Image.open(io.BytesIO(content)) as img:
+			fmt = (img.format or "").upper()
+			if fmt not in expected_formats:
+				frappe.throw(
+					_("Uploaded image format ({0}) does not match extension {1}.").format(fmt or "unknown", ext),
+					frappe.ValidationError,
+				)
+			if img.width <= 0 or img.height <= 0 or (img.width * img.height) > MAX_IMAGE_PIXELS:
+				frappe.throw(_("Uploaded image dimensions are invalid or too large."), frappe.ValidationError)
+			img.verify()
+
+		# Reopen and fully decode after verify() (which invalidates the image handle),
+		# then copy raw pixels into a brand-new image to strip metadata and trailing payloads.
+		with Image.open(io.BytesIO(content)) as img_decode:
+			if (img_decode.format or "").upper() != fmt:
+				frappe.throw(_("Uploaded image format mismatch."), frappe.ValidationError)
+			if img_decode.width <= 0 or img_decode.height <= 0 or (img_decode.width * img_decode.height) > MAX_IMAGE_PIXELS:
+				frappe.throw(_("Uploaded image dimensions are invalid or too large."), frappe.ValidationError)
+			img_decode.load()
+
+			if fmt == "JPEG":
+				target_mode = "RGB" if img_decode.mode not in ("RGB", "L") else img_decode.mode
+			elif fmt == "ICO":
+				target_mode = "RGBA"
+			else:
+				target_mode = img_decode.mode if img_decode.mode in ("RGB", "RGBA", "L", "LA") else "RGBA"
+
+			converted = img_decode.convert(target_mode) if img_decode.mode != target_mode else img_decode
+			clean_img = Image.new(target_mode, converted.size)
+			clean_img.paste(converted)
+
+			out = io.BytesIO()
+			if fmt == "ICO":
+				ico_w = min(max(clean_img.width, 1), 256)
+				ico_h = min(max(clean_img.height, 1), 256)
+				if (ico_w, ico_h) != clean_img.size:
+					clean_img = clean_img.resize((ico_w, ico_h))
+				clean_img.save(out, format="ICO", sizes=[(ico_w, ico_h)])
+			else:
+				clean_img.save(out, format=fmt)
+			sanitized = out.getvalue()
+	except frappe.ValidationError:
+		raise
+	except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+		frappe.throw(_("Uploaded file is not a valid or complete image."), frappe.ValidationError)
+
+	if not sanitized or len(sanitized) > MAX_BRANDING_BYTES:
+		frappe.throw(_("Processed branding image is invalid or exceeds 2 MB."), frappe.ValidationError)
+	return sanitized
 
 
 @frappe.whitelist(methods=["GET"])
@@ -117,13 +219,13 @@ def save_branding(
 
 	if logo is not None:
 		clean_logo = logo.strip()
-		if not _is_safe_asset_url(clean_logo):
+		if not _is_safe_asset_url(clean_logo, kind="logo"):
 			frappe.throw(_("Invalid logo file path."))
 		doc.logo = clean_logo
 
 	if favicon is not None:
 		clean_fav = favicon.strip()
-		if not _is_safe_asset_url(clean_fav):
+		if not _is_safe_asset_url(clean_fav, kind="favicon"):
 			frappe.throw(_("Invalid favicon file path."))
 		doc.favicon = clean_fav
 
@@ -169,7 +271,7 @@ def upload_branding_asset(kind: str = "logo") -> dict:
 
 	uploaded = files["file"]
 	raw_filename = (uploaded.filename or "").strip()
-	if "\x00" in raw_filename or "/" in raw_filename or "\\" in raw_filename or ".." in raw_filename:
+	if not _is_safe_upload_filename(raw_filename):
 		frappe.throw(_("Invalid image filename."), frappe.ValidationError)
 	filename = os.path.basename(raw_filename)
 	ext = os.path.splitext(filename)[1].lower()
@@ -187,10 +289,11 @@ def upload_branding_asset(kind: str = "logo") -> dict:
 		frappe.throw(_("Branding image must be 2 MB or smaller."))
 
 	mimetype = getattr(uploaded, "mimetype", None) or getattr(uploaded, "content_type", None)
-	_validate_image_content(content, ext, mimetype, kind)
+	sanitized_content = _validate_image_content(content, ext, mimetype, kind)
 
 	# Logos and favicons are intentionally public (is_private=0) because /login and
 	# browser <link rel="icon"> tags fetch them prior to session authentication.
+	# Persist ONLY the freshly Pillow-re-encoded bytes, never the raw upload payload.
 	file_doc = frappe.get_doc({
 		"doctype": "File",
 		"file_name": filename,
@@ -198,7 +301,7 @@ def upload_branding_asset(kind: str = "logo") -> dict:
 		"attached_to_name": PROFILE_DOCTYPE,
 		"attached_to_field": kind,
 		"is_private": 0,
-		"content": content,
+		"content": sanitized_content,
 	})
 	file_doc.save(ignore_permissions=True)
 

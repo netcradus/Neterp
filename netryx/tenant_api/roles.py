@@ -1,5 +1,7 @@
 """Tenant Roles & Permissions Management APIs with strict platform-role isolation."""
 
+import re
+
 import frappe
 from frappe import _
 from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
@@ -57,6 +59,20 @@ TENANT_PERMISSION_DOCTYPES = (
 EDITABLE_PTYPES = ("read", "write", "create", "delete", "export", "print", "report", "if_owner")
 IMMUTABLE_DOCTYPES = frozenset({"Netryx Stock Ledger Entry"})
 IMMUTABLE_ALLOWED_PTYPES = frozenset({"read", "export", "print", "report"})
+_INT_STR_RE = re.compile(r"^[+-]?\d+$")
+
+
+def _parse_permission_flag(value: object) -> int:
+	if isinstance(value, bool) or value is None:
+		frappe.throw(_("Invalid permission value. Expected an integer."), frappe.ValidationError)
+	if isinstance(value, int):
+		return 1 if value else 0
+	if isinstance(value, str):
+		cleaned = value.strip()
+		if not _INT_STR_RE.match(cleaned):
+			frappe.throw(_("Invalid permission value. Expected an integer."), frappe.ValidationError)
+		return 1 if int(cleaned) else 0
+	frappe.throw(_("Invalid permission value. Expected an integer."), frappe.ValidationError)
 
 
 def _allowed_permission_doctypes() -> list[str]:
@@ -342,7 +358,7 @@ def update_role_permission(role: str, doctype: str, ptype: str, value: int) -> d
 	if clean_ptype not in EDITABLE_PTYPES:
 		frappe.throw(_("Invalid permission flag: {0}").format(clean_ptype))
 
-	flag = 1 if int(value) else 0
+	flag = _parse_permission_flag(value)
 	if clean_doctype in IMMUTABLE_DOCTYPES and clean_ptype not in IMMUTABLE_ALLOWED_PTYPES and flag == 1:
 		frappe.throw(
 			_("DocType '{0}' is immutable; '{1}' permission cannot be granted.").format(clean_doctype, clean_ptype),

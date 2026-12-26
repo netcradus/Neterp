@@ -341,9 +341,10 @@ def update_user(
 
 		new_role = None
 		if role is not None:
-			validated_roles = validate_assignable_roles([role])
+			# Validate against the locked custom role snapshot (zero unlocked tabRole read).
+			validated_roles = validate_assignable_roles([role], custom_roles=snapshot[2])
 			new_role = validated_roles[0]
-			if not frappe.db.exists("Role", new_role):
+			if new_role not in snapshot[2] and not frappe.db.exists("Role", new_role):
 				frappe.throw(_("Role {0} is not configured on this site.").format(new_role))
 			# Prevent an admin from accidentally stripping their own admin role via update.
 			if user == ctx["user"] and new_role not in TENANT_ADMIN_ROLES:

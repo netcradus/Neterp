@@ -3,8 +3,10 @@
 import frappe
 from frappe.utils import getdate, today
 
+from netryx.tenant_api.audit import record_admin_audit
 from netryx.tenant_api.guards import (
 	MODULE_ACCESS_DOCTYPE,
+	PROFILE_DOCTYPE,
 	ROLE_TENANT_STAFF,
 	acquire_user_management_lock,
 	assert_manageable_tenant_user,
@@ -197,6 +199,15 @@ def delete_my_account(old_password: str, confirmation: str) -> dict:
 				)
 
 		assert_not_last_active_tenant_admin(username, for_update=True, snapshot=snapshot)
+		# Record audit before deleting User so it rolls back atomically if delete_doc fails.
+		record_admin_audit(
+			"Users",
+			"Account Self-Deleted",
+			f"User {username} deleted their own account",
+			target=username,
+			reference_doctype=PROFILE_DOCTYPE,
+			reference_name=PROFILE_DOCTYPE,
+		)
 		frappe.delete_doc("User", username, ignore_permissions=True)
 		frappe.db.commit()
 	return {"success": True, "message": "Account deletion completed."}
