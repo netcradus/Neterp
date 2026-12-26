@@ -163,6 +163,7 @@ class TestMastersCustomization(unittest.TestCase):
 		db_create = SimpleNamespace(exists=lambda *_a: False, commit=MagicMock())
 		with (
 			patch.object(masters, "require_tenant_admin"),
+			patch.object(masters, "require_active_entitlement"),
 			patch.object(masters, "_get_active_customization_policy", return_value=policy),
 			patch.object(masters.frappe, "db", db_create),
 			patch.object(masters.frappe, "new_doc", return_value=created),
@@ -179,6 +180,7 @@ class TestMastersCustomization(unittest.TestCase):
 		# CREATE missing overridden mandatory base field -> ValidationError
 		with (
 			patch.object(masters, "require_tenant_admin"),
+			patch.object(masters, "require_active_entitlement"),
 			patch.object(masters, "_get_active_customization_policy", return_value=policy),
 			patch.object(masters.frappe, "new_doc", return_value=_FakeDoc()),
 		):
@@ -194,6 +196,7 @@ class TestMastersCustomization(unittest.TestCase):
 		db_edit = SimpleNamespace(exists=lambda *_a: True, commit=MagicMock())
 		with (
 			patch.object(masters, "require_tenant_admin"),
+			patch.object(masters, "require_active_entitlement"),
 			patch.object(masters, "_get_active_customization_policy", return_value=policy),
 			patch.object(masters.frappe, "db", db_edit),
 			patch.object(masters.frappe, "get_doc", return_value=existing),

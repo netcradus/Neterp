@@ -41,6 +41,7 @@ from netryx.customization.schema import (
 	require_customization_admin,
 	require_customization_reader,
 )
+from netryx.tenant_api.guards import require_active_entitlement
 from netryx.customization.validator import (
 	_check_plain_text,
 	validate_customization_payload,
@@ -1279,7 +1280,8 @@ def save_form_customization(
 	Returns a structured result dict (``ok``, ``status``, ``version``, ``version_name``, ...).
 	Never reports ``ok=True`` when metadata verification fails.
 	"""
-	require_customization_admin()
+	admin_ctx = require_customization_admin()
+	require_active_entitlement(admin_ctx, action="save form customizations")
 	_reject_spoofed_caller_keys(payload)
 
 	if not isinstance(payload, dict):
@@ -1628,7 +1630,8 @@ def restore_customization_version(
 	change_summary: str | None = None,
 ) -> dict[str, Any]:
 	"""Restore a previous valid customization snapshot strictly as a new monotonic version."""
-	require_customization_admin()
+	admin_ctx = require_customization_admin()
+	require_active_entitlement(admin_ctx, action="restore form customization versions")
 	entry = get_form_entry(doctype)
 	if not (frappe.db.table_exists(FORM_CFG_DOCTYPE) and frappe.db.table_exists(VERSION_DOCTYPE)):
 		frappe.throw(

@@ -5,6 +5,7 @@ from collections import Counter
 import frappe
 from frappe.utils import now_datetime
 
+from netryx.tenant_api.activity_policy import tenant_visible_actor
 from netryx.tenant_api.audit import AUDIT_SUBJECT_PREFIX, parse_audit_comment
 from netryx.tenant_api.auth import get_branding_snapshot
 from netryx.tenant_api.guards import (
@@ -31,10 +32,13 @@ def _safe_recent_activity(tenant_users: list[str]) -> list[dict]:
 		)
 		for row in comments:
 			parsed = parse_audit_comment(row)
+			actor = tenant_visible_actor(parsed["actor"], tenant_set)
+			if actor is None:
+				continue
 			items.append({
 				"id": parsed["id"],
 				"title": f"{parsed['action']}: {parsed['details']}",
-				"actor": parsed["actor"],
+				"actor": actor,
 				"timestamp": parsed["timestamp"],
 				"category": parsed["category"],
 			})
@@ -47,11 +51,14 @@ def _safe_recent_activity(tenant_users: list[str]) -> list[dict]:
 			limit=8,
 		)
 		for row in wf_logs:
+			actor = tenant_visible_actor(row.actor, tenant_set, fallback="Workflow Engine")
+			if actor is None:
+				continue
 			ref = f"{row.reference_doctype} {row.reference_name}".strip() if row.reference_name else (row.workflow_name or "Workflow")
 			items.append({
 				"id": f"wflog-{row.name}",
 				"title": f"{row.action} · {ref}",
-				"actor": row.actor if row.actor in tenant_set else (row.actor or "Workflow Engine"),
+				"actor": actor,
 				"timestamp": str(row.creation),
 				"category": "Workflows",
 			})

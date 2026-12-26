@@ -156,6 +156,7 @@ class TestCustomizationAPI(unittest.TestCase):
 
 		with (
 			patch.object(persistence, "require_customization_admin", return_value={"role_mode": "admin"}),
+			patch.object(persistence, "require_active_entitlement"),
 			patch.object(persistence, "get_form_entry", return_value=entry),
 			patch.object(persistence.frappe, "db", unavailable_db),
 		):

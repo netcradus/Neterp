@@ -310,6 +310,7 @@ class TestInternationalFieldValidation(unittest.TestCase):
 		bad_doc = _FakeDoc()
 		with (
 			patch.object(masters, "require_tenant_admin"),
+			patch.object(masters, "require_active_entitlement"),
 			patch.object(masters, "_get_active_customization_policy", return_value=policy),
 			patch.object(masters.frappe, "new_doc", return_value=bad_doc),
 		):
@@ -324,6 +325,7 @@ class TestInternationalFieldValidation(unittest.TestCase):
 		db_mock = SimpleNamespace(exists=lambda *_a: False, commit=MagicMock())
 		with (
 			patch.object(masters, "require_tenant_admin"),
+			patch.object(masters, "require_active_entitlement"),
 			patch.object(masters, "_get_active_customization_policy", return_value=policy),
 			patch.object(masters.frappe, "db", db_mock),
 			patch.object(masters.frappe, "new_doc", return_value=good_doc),
@@ -359,6 +361,7 @@ class TestInternationalFieldValidation(unittest.TestCase):
 		bad_doc = _FakeDoc()
 		with (
 			patch.object(masters, "require_tenant_admin"),
+			patch.object(masters, "require_active_entitlement"),
 			patch.object(masters, "_get_active_customization_policy", return_value=policy),
 			patch.object(masters.frappe, "new_doc", return_value=bad_doc),
 		):

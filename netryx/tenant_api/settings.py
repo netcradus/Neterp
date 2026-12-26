@@ -6,7 +6,7 @@ from frappe.utils import validate_email_address
 from frappe.utils.momentjs import get_all_timezones
 
 from netryx.tenant_api.audit import record_admin_audit
-from netryx.tenant_api.guards import PROFILE_DOCTYPE, require_tenant_admin
+from netryx.tenant_api.guards import PROFILE_DOCTYPE, require_active_entitlement, require_tenant_admin
 
 ALLOWED_DATE_FORMATS = (
 	"dd-mm-yyyy",
@@ -82,7 +82,8 @@ def get_settings() -> dict:
 @frappe.whitelist(methods=["POST"])
 def save_settings(profile: dict, config: dict | None = None) -> dict:
 	"""Persist tenant profile, contact/address details, and localization settings."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="update tenant settings")
 
 	if not frappe.db.exists("DocType", PROFILE_DOCTYPE):
 		frappe.throw(_("Tenant Profile DocType is not migrated yet. Run bench migrate."))

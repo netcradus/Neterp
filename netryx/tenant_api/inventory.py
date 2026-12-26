@@ -9,7 +9,7 @@ from frappe.utils import cint, flt, today
 
 from netryx.inventory import stock_ledger
 from netryx.tenant_api.audit import record_admin_audit
-from netryx.tenant_api.guards import require_tenant_admin, require_tenant_member
+from netryx.tenant_api.guards import require_active_entitlement, require_tenant_admin, require_tenant_member
 
 TRANSFER_DOCTYPE = "Netryx Stock Transfer"
 ADJUSTMENT_DOCTYPE = "Netryx Stock Adjustment"
@@ -166,7 +166,8 @@ def create_stock_transfer(
 	submit: int = 0,
 ) -> dict:
 	"""Create (and optionally submit) a Stock Transfer voucher."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="create stock transfers")
 	parsed_items = _parse_items(items)
 	doc = frappe.get_doc({
 		"doctype": TRANSFER_DOCTYPE,
@@ -207,7 +208,8 @@ def create_stock_transfer(
 @frappe.whitelist(methods=["POST"])
 def submit_stock_transfer(name: str) -> dict:
 	"""Submit a Draft Stock Transfer and post paired Stock Ledger Entries."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="submit stock transfers")
 	if not name or not frappe.db.exists(TRANSFER_DOCTYPE, name):
 		frappe.throw(_("Stock Transfer not found."), frappe.DoesNotExistError)
 	doc = frappe.get_doc(TRANSFER_DOCTYPE, name)
@@ -229,7 +231,8 @@ def submit_stock_transfer(name: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def cancel_stock_transfer(name: str) -> dict:
 	"""Cancel a Submitted Stock Transfer by appending reversing Stock Ledger Entries."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="cancel stock transfers")
 	if not name or not frappe.db.exists(TRANSFER_DOCTYPE, name):
 		frappe.throw(_("Stock Transfer not found."), frappe.DoesNotExistError)
 	doc = frappe.get_doc(TRANSFER_DOCTYPE, name)
@@ -297,7 +300,8 @@ def create_stock_adjustment(
 	submit: int = 0,
 ) -> dict:
 	"""Create (and optionally submit) a Stock Adjustment voucher."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="create stock adjustments")
 	parsed_items = _parse_items(items)
 	doc = frappe.get_doc({
 		"doctype": ADJUSTMENT_DOCTYPE,
@@ -339,7 +343,8 @@ def create_stock_adjustment(
 @frappe.whitelist(methods=["POST"])
 def submit_stock_adjustment(name: str) -> dict:
 	"""Submit a Draft Stock Adjustment and post Stock Ledger Entries."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="submit stock adjustments")
 	if not name or not frappe.db.exists(ADJUSTMENT_DOCTYPE, name):
 		frappe.throw(_("Stock Adjustment not found."), frappe.DoesNotExistError)
 	doc = frappe.get_doc(ADJUSTMENT_DOCTYPE, name)
@@ -361,7 +366,8 @@ def submit_stock_adjustment(name: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def cancel_stock_adjustment(name: str) -> dict:
 	"""Cancel a Submitted Stock Adjustment by appending reversing Stock Ledger Entries."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="cancel stock adjustments")
 	if not name or not frappe.db.exists(ADJUSTMENT_DOCTYPE, name):
 		frappe.throw(_("Stock Adjustment not found."), frappe.DoesNotExistError)
 	doc = frappe.get_doc(ADJUSTMENT_DOCTYPE, name)

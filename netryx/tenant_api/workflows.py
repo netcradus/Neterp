@@ -8,6 +8,7 @@ from netryx.tenant_api.guards import (
 	ASSIGNABLE_TENANT_ROLES,
 	ROLE_TENANT_ADMIN,
 	ROLE_TENANT_STAFF,
+	require_active_entitlement,
 	require_tenant_admin,
 	validate_assignable_roles,
 )
@@ -211,7 +212,8 @@ def save_workflow(
 	existing_name: str | None = None,
 ) -> dict:
 	"""Create or update a tenant-scoped Frappe Workflow."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="save workflows")
 
 	workflow_name = (workflow_name or "").strip()
 	document_type = (document_type or "").strip()
@@ -287,7 +289,8 @@ def save_workflow(
 @frappe.whitelist(methods=["POST"])
 def toggle_workflow(workflow_name: str, is_active: int) -> dict:
 	"""Activate or deactivate a tenant workflow."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="toggle workflows")
 
 	if not frappe.db.exists("Workflow", workflow_name):
 		frappe.throw(_("Workflow not found."), frappe.DoesNotExistError)
@@ -306,7 +309,8 @@ def toggle_workflow(workflow_name: str, is_active: int) -> dict:
 @frappe.whitelist(methods=["POST"])
 def perform_workflow_action(action_name: str, action: str) -> dict:
 	"""Apply an approval/rejection action on an open Workflow Action using Frappe's workflow engine."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="perform workflow actions")
 
 	if not frappe.db.exists("Workflow Action", action_name):
 		frappe.throw(_("Workflow action not found."), frappe.DoesNotExistError)

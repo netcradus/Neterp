@@ -10,10 +10,16 @@ from netryx.tenant_api.guards import (
 	MODULE_ACCESS_DOCTYPE,
 	ROLE_TENANT_ADMIN,
 	ROLE_TENANT_STAFF,
+	TENANT_ADMIN_ROLES,
+	acquire_user_management_lock,
 	assert_manageable_tenant_user,
+	assert_manageable_tenant_user_from_snapshot,
+	assert_not_last_active_tenant_admin,
 	get_assignable_tenant_roles,
 	get_entitlement_snapshot,
 	list_tenant_user_names,
+	read_locked_user_role_snapshot,
+	require_active_entitlement,
 	require_tenant_admin,
 	validate_assignable_roles,
 )
@@ -104,11 +110,17 @@ def _get_user_employee_map(users: list[str]) -> dict[str, dict]:
 	}
 
 
-def _enforce_active_user_limit() -> None:
-	entitlement = get_entitlement_snapshot()
-	user_limit = entitlement["user_limit"]
+def _enforce_active_user_limit(
+	*,
+	for_update: bool = False,
+	snapshot: tuple[dict[str, int], dict[str, set[str]], list[str]] | None = None,
+	entitlement: dict | None = None,
+) -> dict:
+	active_users = list_tenant_user_names(enabled_only=True, for_update=for_update, snapshot=snapshot)
+	resolved_entitlement = entitlement if entitlement is not None else get_entitlement_snapshot(for_update=for_update)
+	user_limit = resolved_entitlement["user_limit"]
 	if user_limit > 0:
-		active_count = len(list_tenant_user_names(enabled_only=True))
+		active_count = len(active_users)
 		if active_count >= user_limit:
 			frappe.throw(
 				_("Active user limit reached ({0} of {1}). Upgrade your plan or deactivate an existing user.").format(
@@ -116,6 +128,7 @@ def _enforce_active_user_limit() -> None:
 				),
 				frappe.ValidationError,
 			)
+	return resolved_entitlement
 
 
 @frappe.whitelist(methods=["GET"])
@@ -240,7 +253,8 @@ def create_user(
 	modules: list[str] | None = None,
 ) -> dict:
 	"""Create a new tenant user with role validation and active user limit enforcement."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="create tenant users")
 
 	first_name = (first_name or "").strip()
 	last_name = (last_name or "").strip()
@@ -264,12 +278,12 @@ def create_user(
 	if not frappe.db.exists("Role", assigned_role):
 		frappe.throw(_("Role {0} is not configured on this site.").format(assigned_role))
 
-	lock = frappe.cache.lock(f"netryx:create-user:{frappe.local.site}", timeout=30, blocking_timeout=10)
-	if not lock.acquire(blocking=True):
-		frappe.throw(_("Another user creation is in progress. Please retry."))
-
-	try:
-		_enforce_active_user_limit()
+	with acquire_user_management_lock():
+		# Canonical lock order: tabRole -> tabUser -> tabHas Role -> entitlement rows.
+		snapshot = read_locked_user_role_snapshot()
+		entitlement = get_entitlement_snapshot(for_update=True)
+		require_active_entitlement(ctx, action="create tenant users", entitlement=entitlement)
+		_enforce_active_user_limit(for_update=True, snapshot=snapshot, entitlement=entitlement)
 
 		user_doc = frappe.get_doc({
 			"doctype": "User",
@@ -285,7 +299,6 @@ def create_user(
 		user_doc.append("roles", {"role": assigned_role})
 		user_doc.insert(ignore_permissions=True)
 
-		entitlement = get_entitlement_snapshot()
 		synced_modules = _sync_user_modules(user_doc.name, modules, entitlement["modules"])
 		record_admin_audit(
 			"Users",
@@ -303,11 +316,6 @@ def create_user(
 			"modules": synced_modules,
 			"enabled": 1,
 		}
-	finally:
-		try:
-			lock.release()
-		except Exception:
-			pass
 
 
 @frappe.whitelist(methods=["POST"])
@@ -321,87 +329,116 @@ def update_user(
 ) -> dict:
 	"""Update an existing tenant user's profile, tenant role, and module permissions."""
 	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="update tenant users")
 	assert_manageable_tenant_user(user)
 
-	doc = frappe.get_doc("User", user)
+	with acquire_user_management_lock():
+		# Canonical lock order: tabRole -> tabUser -> tabHas Role -> entitlement rows.
+		snapshot = read_locked_user_role_snapshot()
+		assert_manageable_tenant_user_from_snapshot(user, snapshot)
+		entitlement = get_entitlement_snapshot(for_update=True)
+		require_active_entitlement(ctx, action="update tenant users", entitlement=entitlement)
 
-	if first_name is not None:
-		clean_first = first_name.strip()
-		if not clean_first:
-			frappe.throw(_("First name cannot be empty."))
-		doc.first_name = clean_first
+		new_role = None
+		if role is not None:
+			validated_roles = validate_assignable_roles([role])
+			new_role = validated_roles[0]
+			if not frappe.db.exists("Role", new_role):
+				frappe.throw(_("Role {0} is not configured on this site.").format(new_role))
+			# Prevent an admin from accidentally stripping their own admin role via update.
+			if user == ctx["user"] and new_role not in TENANT_ADMIN_ROLES:
+				frappe.throw(_("You cannot demote your own Tenant Admin account."))
+			if new_role not in TENANT_ADMIN_ROLES:
+				assert_not_last_active_tenant_admin(user, for_update=True, snapshot=snapshot)
 
-	if last_name is not None:
-		doc.last_name = last_name.strip()
+		doc = frappe.get_doc("User", user, for_update=True)
 
-	if phone is not None:
-		doc.mobile_no = phone.strip()
+		if first_name is not None:
+			clean_first = first_name.strip()
+			if not clean_first:
+				frappe.throw(_("First name cannot be empty."))
+			doc.first_name = clean_first
 
-	if role is not None:
-		validated_roles = validate_assignable_roles([role])
-		new_role = validated_roles[0]
-		if not frappe.db.exists("Role", new_role):
-			frappe.throw(_("Role {0} is not configured on this site.").format(new_role))
-		# Prevent an admin from accidentally stripping their own admin role via update.
-		if user == ctx["user"] and new_role not in (ROLE_TENANT_ADMIN, "Tenant Admin"):
-			frappe.throw(_("You cannot demote your own Tenant Admin account."))
-		removable = set(ASSIGNABLE_TENANT_ROLES) | set(get_assignable_tenant_roles())
-		doc.roles = [row for row in doc.roles if row.role not in removable]
-		doc.append("roles", {"role": new_role})
+		if last_name is not None:
+			doc.last_name = last_name.strip()
 
-	doc.save(ignore_permissions=True)
+		if phone is not None:
+			doc.mobile_no = phone.strip()
 
-	synced_modules = None
-	if modules is not None:
-		entitlement = get_entitlement_snapshot()
-		synced_modules = _sync_user_modules(doc.name, modules, entitlement["modules"])
+		if new_role is not None:
+			removable = set(ASSIGNABLE_TENANT_ROLES) | set(snapshot[2])
+			doc.roles = [row for row in doc.roles if row.role not in removable]
+			doc.append("roles", {"role": new_role})
 
-	record_admin_audit(
-		"Users",
-		"User Updated",
-		f"Updated user {doc.email or doc.name}",
-		target=doc.name,
-	)
-	frappe.db.commit()
+		doc.save(ignore_permissions=True)
 
-	return {
-		"name": doc.name,
-		"email": doc.email,
-		"full_name": doc.full_name,
-		"phone": doc.mobile_no or "",
-		"enabled": int(doc.enabled or 0),
-		"modules": synced_modules if synced_modules is not None else _get_user_modules_map([doc.name]).get(doc.name, []),
-	}
+		synced_modules = None
+		if modules is not None:
+			synced_modules = _sync_user_modules(doc.name, modules, entitlement["modules"])
+
+		record_admin_audit(
+			"Users",
+			"User Updated",
+			f"Updated user {doc.email or doc.name}",
+			target=doc.name,
+		)
+		frappe.db.commit()
+
+		return {
+			"name": doc.name,
+			"email": doc.email,
+			"full_name": doc.full_name,
+			"phone": doc.mobile_no or "",
+			"enabled": int(doc.enabled or 0),
+			"modules": synced_modules if synced_modules is not None else _get_user_modules_map([doc.name]).get(doc.name, []),
+		}
 
 
 @frappe.whitelist(methods=["POST"])
 def set_user_status(user: str, enabled: int) -> dict:
-	"""Activate or deactivate a tenant user (never self or platform accounts)."""
+	"""Activate or deactivate a tenant user (never self, last admin, or platform accounts)."""
 	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="change tenant user status")
 	assert_manageable_tenant_user(user)
 
 	enabled_flag = 1 if int(enabled) else 0
 	if user == ctx["user"] and enabled_flag == 0:
 		frappe.throw(_("You cannot deactivate your own account."))
 
-	doc = frappe.get_doc("User", user)
-	if enabled_flag == 1 and not doc.enabled:
-		_enforce_active_user_limit()
+	with acquire_user_management_lock():
+		# Canonical lock order: tabRole -> tabUser -> tabHas Role -> entitlement rows.
+		snapshot = read_locked_user_role_snapshot()
+		assert_manageable_tenant_user_from_snapshot(user, snapshot)
+		entitlement = get_entitlement_snapshot(for_update=True)
+		require_active_entitlement(ctx, action="change tenant user status", entitlement=entitlement)
 
-	doc.enabled = enabled_flag
-	doc.save(ignore_permissions=True)
-	record_admin_audit(
-		"Users",
-		"User Activated" if enabled_flag else "User Deactivated",
-		f"{'Activated' if enabled_flag else 'Deactivated'} user {doc.email or doc.name}",
-		target=doc.name,
-	)
-	frappe.db.commit()
+		current_enabled = snapshot[0][user]
+		if enabled_flag == 1 and not current_enabled:
+			_enforce_active_user_limit(for_update=True, snapshot=snapshot, entitlement=entitlement)
+		elif enabled_flag == 0 and current_enabled:
+			assert_not_last_active_tenant_admin(user, for_update=True, snapshot=snapshot)
 
-	return {
-		"name": doc.name,
-		"enabled": int(doc.enabled),
-	}
+		doc = frappe.get_doc("User", user, for_update=True)
+		if int(doc.enabled or 0) == enabled_flag:
+			return {
+				"name": doc.name,
+				"enabled": int(doc.enabled or 0),
+			}
+
+		doc.enabled = enabled_flag
+		doc.save(ignore_permissions=True)
+		record_admin_audit(
+			"Users",
+			"User Activated" if enabled_flag else "User Deactivated",
+			f"{'Activated' if enabled_flag else 'Deactivated'} user {doc.email or doc.name}",
+			target=doc.name,
+		)
+		frappe.db.commit()
+
+		return {
+			"name": doc.name,
+			"enabled": int(doc.enabled),
+		}
 
 
 def _allowed_permission_doctypes() -> list[str]:
@@ -442,7 +479,8 @@ def get_user_permissions(user: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def add_user_permission(user: str, allow: str, for_value: str) -> dict:
 	"""Assign a scoped record-level User Permission to a tenant user."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="assign user permissions")
 	assert_manageable_tenant_user(user)
 
 	clean_allow = (allow or "").strip()
@@ -487,7 +525,8 @@ def add_user_permission(user: str, allow: str, for_value: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def remove_user_permission(name: str) -> dict:
 	"""Delete a tenant user's record-level User Permission."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="remove user permissions")
 	clean_name = (name or "").strip()
 	if not clean_name or not frappe.db.exists("User Permission", clean_name):
 		frappe.throw(_("User permission not found."), frappe.DoesNotExistError)

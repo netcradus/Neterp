@@ -13,6 +13,7 @@ from netryx.tenant_api.guards import (
 	MODULE_ACCESS_DOCTYPE,
 	get_entitlement_snapshot,
 	list_tenant_user_names,
+	require_active_entitlement,
 	require_tenant_admin,
 )
 
@@ -112,7 +113,8 @@ def get_applications() -> dict:
 @frappe.whitelist(methods=["POST"])
 def update_app_preferences(module: str, workspace_enabled: int = 1, pinned: int = 0) -> dict:
 	"""Save tenant workspace preferences for a centrally entitled application."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="update application preferences")
 
 	clean_mod = (module or "").strip()
 	if clean_mod not in ALL_MODULES:
@@ -148,7 +150,8 @@ def update_app_preferences(module: str, workspace_enabled: int = 1, pinned: int 
 @frappe.whitelist(methods=["POST"])
 def assign_app_users(module: str, users: list[str] | str) -> dict:
 	"""Assign which active tenant users may access an entitled application module."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="assign application users")
 
 	clean_mod = (module or "").strip()
 	if clean_mod not in ALL_MODULES:

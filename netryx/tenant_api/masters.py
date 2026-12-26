@@ -17,7 +17,7 @@ from netryx.customization.field_validation import build_validation_descriptor, v
 from netryx.customization.registry import ALLOWED_LINK_TARGETS, FORM_REGISTRY
 from netryx.customization.schema import get_base_field_map, get_form_entry
 from netryx.tenant_api.audit import record_admin_audit
-from netryx.tenant_api.guards import require_tenant_admin, require_tenant_member
+from netryx.tenant_api.guards import require_active_entitlement, require_tenant_admin, require_tenant_member
 
 _FORM_CFG_DOCTYPE = "Netryx Form Customization"
 _VERSION_DOCTYPE = "Netryx Customization Version"
@@ -567,7 +567,8 @@ def save_master(
 	name: str | None = None,
 ) -> dict:
 	"""Create or update a Customer, Supplier, Item, or Warehouse record (Admin only)."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action=f"modify {master_type} master records")
 	cfg = _cfg(master_type)
 	doctype = cfg["doctype"]
 	payload = _parse_data(data)
@@ -668,7 +669,8 @@ def save_master(
 @frappe.whitelist(methods=["POST"])
 def set_master_status(master_type: str, name: str, status: str) -> dict:
 	"""Change a master record's status (Admin only)."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action=f"change {master_type} status")
 	cfg = _cfg(master_type)
 	doctype = cfg["doctype"]
 

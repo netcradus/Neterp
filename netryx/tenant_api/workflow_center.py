@@ -16,6 +16,7 @@ from frappe.utils import cint, cstr, flt, get_datetime, getdate, now_datetime, t
 from netryx.tenant_api.guards import (
 	get_assignable_tenant_roles,
 	list_tenant_user_names,
+	require_active_entitlement,
 	require_tenant_admin,
 	require_tenant_member,
 )
@@ -440,7 +441,8 @@ def get_workflow_definition(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def create_workflow(data: dict | str | None = None, activate: int = 0) -> dict:
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="create workflows")
 	data = _parse(data, {}) or {}
 	doc = frappe.new_doc(DEFINITION_DOCTYPE)
 	_apply_definition_payload(doc, data)
@@ -454,7 +456,8 @@ def create_workflow(data: dict | str | None = None, activate: int = 0) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def update_workflow(name: str, data: dict | str | None = None, activate: int = 0) -> dict:
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="update workflows")
 	data = _parse(data, {}) or {}
 	doc = _get_definition(name)
 	previous = doc.status
@@ -470,7 +473,8 @@ def update_workflow(name: str, data: dict | str | None = None, activate: int = 0
 
 @frappe.whitelist(methods=["POST"])
 def activate_workflow(name: str) -> dict:
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="activate workflows")
 	doc = _get_definition(name)
 	if doc.status == "Active":
 		return _serialize_definition(doc)
@@ -483,7 +487,8 @@ def activate_workflow(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def deactivate_workflow(name: str) -> dict:
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="deactivate workflows")
 	doc = _get_definition(name)
 	if doc.status != "Active":
 		frappe.throw(_("Only active workflows can be deactivated."))
@@ -501,7 +506,8 @@ def deactivate_workflow(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def duplicate_workflow(name: str) -> dict:
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="duplicate workflows")
 	source = _get_definition(name)
 	base = _("Copy of {0}").format(source.workflow_name)
 	new_name, n = base, 2
@@ -519,7 +525,8 @@ def duplicate_workflow(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def delete_workflow(name: str) -> dict:
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="delete workflows")
 	doc = _get_definition(name)
 	if doc.status != "Draft":
 		frappe.throw(_("Only draft workflows can be deleted."))
@@ -568,7 +575,8 @@ def get_approval_matrix(document_type: str | None = None) -> dict:
 @frappe.whitelist(methods=["POST"])
 def update_approval_matrix(document_type: str, rules: list | str | None = None) -> dict:
 	"""Replace the matrix rules of one document type (all-or-nothing)."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="update approval matrix rules")
 	if document_type not in engine.allowed_workflow_doctypes():
 		frappe.throw(_("Document type {0} is not available for tenant workflows.").format(document_type), frappe.PermissionError)
 	rules = _parse(rules, []) or []
@@ -850,7 +858,8 @@ def get_delegate_candidates(task: str) -> dict:
 
 
 def _decide(task: str, action: str, comment: str | None, delegate_to: str | None = None) -> dict:
-	require_tenant_member()
+	ctx = require_tenant_member()
+	require_active_entitlement(ctx, action="act on workflow approvals")
 	result = engine.act_on_task(task, action, comment, delegate_to)
 	return result
 
@@ -997,11 +1006,13 @@ def get_escalations() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def reassign_approval(to_user: str, comment: str, task: str | None = None, request: str | None = None) -> dict:
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="reassign workflow approvals")
 	return engine.reassign(task, request, to_user, comment)
 
 
 @frappe.whitelist(methods=["POST"])
 def run_escalation_check() -> dict:
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="run workflow escalations")
 	return engine.run_escalations()

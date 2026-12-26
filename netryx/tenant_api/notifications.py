@@ -11,6 +11,7 @@ from netryx.tenant_api.guards import (
 	get_entitlement_snapshot,
 	get_storage_usage_gb,
 	list_tenant_user_names,
+	require_active_entitlement,
 	require_tenant_admin,
 )
 
@@ -254,6 +255,7 @@ def save_notification_preferences(
 ) -> dict:
 	"""Update current user's Notification Settings and tenant-wide alert thresholds."""
 	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="update notification preferences")
 	user = ctx["user"]
 
 	if frappe.db.exists("DocType", "Notification Settings"):

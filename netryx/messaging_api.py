@@ -3,6 +3,8 @@ import hashlib
 import frappe
 from frappe.utils import now_datetime
 
+from netryx.tenant_api.guards import require_active_entitlement
+
 
 def _get_current_user():
     """Return the logged-in, enabled internal System User."""
@@ -96,6 +98,7 @@ def start_direct_chat(target_user: str) -> dict:
     """Create or retrieve a private one-to-one conversation."""
 
     current_user = _get_current_user()
+    require_active_entitlement({"user": current_user}, action="start direct chats")
 
     target_user = (target_user or "").strip()
 
@@ -285,6 +288,7 @@ def send_message(room: str, content: str) -> dict:
     """Send a message to an active conversation the user belongs to."""
 
     current_user = _get_current_user()
+    require_active_entitlement({"user": current_user}, action="send chat messages")
 
     room = (room or "").strip()
     content = (content or "").strip()
@@ -354,6 +358,7 @@ def mark_read(room: str) -> dict:
     """Update the current user's last-read timestamp for a room."""
 
     current_user = _get_current_user()
+    require_active_entitlement({"user": current_user}, action="mark chat messages as read")
 
     room = (room or "").strip()
     if not room:

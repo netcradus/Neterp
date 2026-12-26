@@ -57,6 +57,7 @@ class TestCrossMasterIntegrity(unittest.TestCase):
 
 			cls.patches = [
 				patch("netryx.tenant_api.masters._", side_effect=lambda m, *a, **k: m),
+				patch("netryx.tenant_api.masters.require_active_entitlement"),
 				patch("netryx.inventory.stock_ledger._", side_effect=lambda m, *a, **k: m),
 				patch("netryx.netryx.doctype.netryx_warehouse.netryx_warehouse._", side_effect=lambda m, *a, **k: m),
 				patch("frappe.throw", side_effect=throw),

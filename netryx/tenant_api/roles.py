@@ -12,6 +12,7 @@ from netryx.tenant_api.guards import (
 	ROLE_TENANT_STAFF,
 	get_custom_tenant_roles,
 	list_tenant_user_names,
+	require_active_entitlement,
 	require_tenant_admin,
 )
 
@@ -54,6 +55,8 @@ TENANT_PERMISSION_DOCTYPES = (
 )
 
 EDITABLE_PTYPES = ("read", "write", "create", "delete", "export", "print", "report", "if_owner")
+IMMUTABLE_DOCTYPES = frozenset({"Netryx Stock Ledger Entry"})
+IMMUTABLE_ALLOWED_PTYPES = frozenset({"read", "export", "print", "report"})
 
 
 def _allowed_permission_doctypes() -> list[str]:
@@ -161,7 +164,8 @@ def create_role(
 	two_factor_auth: int = 0,
 ) -> dict:
 	"""Create a tenant-scoped custom Role locked to home_page='/tenant'."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="create custom roles")
 
 	clean_name = " ".join((role_name or "").strip().split())
 	if len(clean_name) < 2 or len(clean_name) > 60:
@@ -208,7 +212,8 @@ def update_role(
 	two_factor_auth: int = 0,
 ) -> dict:
 	"""Edit a tenant-created custom role's name or access flags (system tenant roles stay locked)."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="update custom roles")
 	clean_role = _assert_tenant_manageable_role(role, allow_system_roles=False)
 
 	target_name = clean_role
@@ -255,7 +260,8 @@ def update_role(
 @frappe.whitelist(methods=["POST"])
 def toggle_role_status(role: str, disabled: int) -> dict:
 	"""Enable or disable a tenant-created custom role."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="change role status")
 	clean_role = _assert_tenant_manageable_role(role, allow_system_roles=False)
 
 	doc = frappe.get_doc("Role", clean_role)
@@ -290,6 +296,12 @@ def get_role_permissions(role: str) -> dict:
 		matrix.append({
 			"doctype": dt,
 			"has_rule": bool(rule),
+			"immutable": dt in IMMUTABLE_DOCTYPES,
+			"editable_ptypes": (
+				[p for p in EDITABLE_PTYPES if p in IMMUTABLE_ALLOWED_PTYPES]
+				if dt in IMMUTABLE_DOCTYPES
+				else list(EDITABLE_PTYPES)
+			),
 			"read": int(rule.get("read") or 0),
 			"write": int(rule.get("write") or 0),
 			"create": int(rule.get("create") or 0),
@@ -310,7 +322,8 @@ def get_role_permissions(role: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def update_role_permission(role: str, doctype: str, ptype: str, value: int) -> dict:
 	"""Safely grant or revoke a single DocType permission on a non-admin tenant role."""
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="update role permissions")
 	clean_role = _assert_tenant_manageable_role(role, allow_system_roles=True)
 	if clean_role == ROLE_TENANT_ADMIN:
 		frappe.throw(
@@ -330,6 +343,11 @@ def update_role_permission(role: str, doctype: str, ptype: str, value: int) -> d
 		frappe.throw(_("Invalid permission flag: {0}").format(clean_ptype))
 
 	flag = 1 if int(value) else 0
+	if clean_doctype in IMMUTABLE_DOCTYPES and clean_ptype not in IMMUTABLE_ALLOWED_PTYPES and flag == 1:
+		frappe.throw(
+			_("DocType '{0}' is immutable; '{1}' permission cannot be granted.").format(clean_doctype, clean_ptype),
+			frappe.PermissionError,
+		)
 
 	setup_custom_perms(clean_doctype)
 	existing = frappe.db.get_value(
