@@ -19,6 +19,7 @@ from netryx.tenant_api.guards import (
 	get_entitlement_snapshot,
 	list_tenant_user_names,
 	read_locked_user_role_snapshot,
+	refresh_user_management_snapshot,
 	require_active_entitlement,
 	require_tenant_admin,
 	validate_assignable_roles,
@@ -279,8 +280,27 @@ def create_user(
 		frappe.throw(_("Role {0} is not configured on this site.").format(assigned_role))
 
 	with acquire_user_management_lock():
+		# Refresh MVCC snapshot safely after acquiring the lock (avoids MariaDB 11.8
+		# ER_CHECKREAD 1020 on stale pre-lock read views; refuses if writes exist).
+		refresh_user_management_snapshot()
 		# Canonical lock order: tabRole -> tabUser -> tabHas Role -> entitlement rows.
 		snapshot = read_locked_user_role_snapshot()
+
+		# Revalidate assigned role against the locked custom-role snapshot.
+		validated_roles = validate_assignable_roles([assigned_role], custom_roles=snapshot[2])
+		assigned_role = validated_roles[0]
+		if assigned_role not in snapshot[2] and not frappe.db.exists("Role", assigned_role):
+			frappe.throw(_("Role {0} is not configured on this site.").format(assigned_role))
+
+		# Re-check email collision under lock across BOTH System Users and Website Users
+		# (read_locked_user_role_snapshot only locks System Users). Keep before entitlement
+		# lock to preserve canonical order: tabRole -> tabUser -> tabHas Role -> entitlement.
+		if frappe.db.sql(
+			"SELECT name FROM `tabUser` WHERE name = %s OR email = %s LIMIT 1 FOR UPDATE",
+			(email, email),
+		):
+			frappe.throw(_("A user with this email already exists."), frappe.ValidationError)
+
 		entitlement = get_entitlement_snapshot(for_update=True)
 		require_active_entitlement(ctx, action="create tenant users", entitlement=entitlement)
 		_enforce_active_user_limit(for_update=True, snapshot=snapshot, entitlement=entitlement)
@@ -333,6 +353,7 @@ def update_user(
 	assert_manageable_tenant_user(user)
 
 	with acquire_user_management_lock():
+		refresh_user_management_snapshot()
 		# Canonical lock order: tabRole -> tabUser -> tabHas Role -> entitlement rows.
 		snapshot = read_locked_user_role_snapshot()
 		assert_manageable_tenant_user_from_snapshot(user, snapshot)
@@ -407,6 +428,7 @@ def set_user_status(user: str, enabled: int) -> dict:
 		frappe.throw(_("You cannot deactivate your own account."))
 
 	with acquire_user_management_lock():
+		refresh_user_management_snapshot()
 		# Canonical lock order: tabRole -> tabUser -> tabHas Role -> entitlement rows.
 		snapshot = read_locked_user_role_snapshot()
 		assert_manageable_tenant_user_from_snapshot(user, snapshot)

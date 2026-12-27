@@ -13,6 +13,7 @@ from netryx.tenant_api.guards import (
 	assert_not_last_active_tenant_admin,
 	get_entitlement_snapshot,
 	read_locked_user_role_snapshot,
+	refresh_user_management_snapshot,
 	require_authenticated_tenant_user,
 	require_tenant_admin,
 )
@@ -178,6 +179,7 @@ def delete_my_account(old_password: str, confirmation: str) -> dict:
 	frappe.local.login_manager.check_password(username, old_password)
 
 	with acquire_user_management_lock():
+		refresh_user_management_snapshot()
 		snapshot = read_locked_user_role_snapshot(include_admin=True)
 		enabled_by_user, roles_by_user, _custom_roles = snapshot
 		if username not in enabled_by_user or not enabled_by_user[username]:

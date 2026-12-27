@@ -407,6 +407,106 @@ def acquire_user_management_lock(*, timeout: int = 30, blocking_timeout: int = 1
 				pass
 
 
+def refresh_user_management_snapshot() -> None:
+	"""Refresh the MariaDB MVCC snapshot via rollback ONLY when proven safe.
+
+	Under MariaDB 11.8 ``REPEATABLE-READ`` with ``innodb_snapshot_isolation = 1``,
+	reads executed before waiting on ``acquire_user_management_lock()`` pin a
+	stale MVCC read view that can trigger ``ER_CHECKREAD (1020)`` (mapped to
+	``frappe.QueryDeadlockError``) when locking ``tabUser`` after another worker
+	commits.
+
+	Refreshes (``frappe.db.rollback()`` -> ``ROLLBACK; START TRANSACTION;``) ONLY
+	when ALL of the following preconditions hold:
+	- ``frappe.flags.in_test`` is falsy (never rolls back a test harness tx).
+	- ``frappe.db`` exposes ``transaction_writes``, callback managers, and
+	  ``_disable_transaction_control`` / ``in_read_only_transaction`` flags.
+	- ``transaction_writes == 0`` (no uncommitted INSERT/UPDATE/DELETE, including
+	  ``clear_active_sessions()`` when ``deny_multiple_sessions=1``).
+	- ``before_commit``, ``after_commit``, ``before_rollback``, and
+	  ``after_rollback`` queues are empty (checked via ``len()``, NOT ``bool()``,
+	  because Frappe's ``CallbackManager.__bool__`` always returns ``True``).
+	- ``_disable_transaction_control`` is falsy and ``in_read_only_transaction``
+	  is falsy.
+	- ``active_savepoints`` (if tracked by the DB adapter) is empty. Note:
+	  Frappe 16.68 does not track raw SQL ``SAVEPOINT`` statements, so callers
+	  must not hold an open savepoint when invoking user-management mutations.
+
+	If any precondition fails, raises ``frappe.ValidationError`` rather than
+	discarding uncommitted work or silently continuing with a stale snapshot.
+	"""
+	flags = getattr(frappe, "flags", None)
+	if flags and getattr(flags, "in_test", False):
+		frappe.throw(
+			_("Cannot refresh user-management transaction snapshot inside an active test transaction."),
+			frappe.ValidationError,
+		)
+
+	db = getattr(frappe, "db", None)
+	required_attrs = (
+		"transaction_writes",
+		"before_commit",
+		"after_commit",
+		"before_rollback",
+		"after_rollback",
+		"_disable_transaction_control",
+		"in_read_only_transaction",
+		"rollback",
+	)
+	if db is None or any(not hasattr(db, attr) for attr in required_attrs):
+		frappe.throw(
+			_("Cannot safely refresh the current database transaction state. Please retry."),
+			frappe.ValidationError,
+		)
+
+	if getattr(db, "_disable_transaction_control", 0):
+		frappe.throw(
+			_("Cannot safely refresh the current database transaction because transaction control is disabled."),
+			frappe.ValidationError,
+		)
+
+	if getattr(db, "in_read_only_transaction", False):
+		frappe.throw(
+			_("Cannot safely refresh a read-only database transaction."),
+			frappe.ValidationError,
+		)
+
+	active_savepoints = getattr(db, "active_savepoints", None)
+	if active_savepoints:
+		frappe.throw(
+			_("Cannot safely refresh the current database transaction while a savepoint is active."),
+			frappe.ValidationError,
+		)
+
+	if int(getattr(db, "transaction_writes", 0) or 0) != 0:
+		frappe.throw(
+			_("Cannot safely refresh transaction state while uncommitted changes exist. Please retry."),
+			frappe.ValidationError,
+		)
+
+	for cb_name in ("before_commit", "after_commit", "before_rollback", "after_rollback"):
+		callbacks = getattr(db, cb_name, None)
+		if callbacks is None:
+			frappe.throw(
+				_("Cannot safely verify pending transaction callbacks. Please retry."),
+				frappe.ValidationError,
+			)
+		try:
+			pending = len(callbacks)
+		except TypeError:
+			frappe.throw(
+				_("Cannot safely verify pending transaction callbacks. Please retry."),
+				frappe.ValidationError,
+			)
+		if pending > 0:
+			frappe.throw(
+				_("Cannot safely refresh transaction state while transaction callbacks are pending. Please retry."),
+				frappe.ValidationError,
+			)
+
+	db.rollback()
+
+
 def assert_not_last_active_tenant_admin(
 	target_user: str,
 	*,

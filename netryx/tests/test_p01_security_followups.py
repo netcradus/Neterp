@@ -334,6 +334,7 @@ class TestP01SecurityFollowups(unittest.TestCase):
 			patch.object(users, "require_active_entitlement"),
 			patch.object(users, "assert_manageable_tenant_user"),
 			patch.object(users, "acquire_user_management_lock", return_value=nullcontext()),
+			patch.object(users, "refresh_user_management_snapshot"),
 			patch.object(users, "read_locked_user_role_snapshot", return_value=snap),
 			patch.object(users, "get_entitlement_snapshot", return_value=active_ent),
 			# Unlocked lookup must NOT be consulted when locked snapshot is passed
@@ -457,6 +458,7 @@ class TestP01SecurityFollowups(unittest.TestCase):
 					"db": SimpleNamespace(commit=lambda: call_order.append("commit")),
 				},
 			),
+			patch.object(shared_api, "refresh_user_management_snapshot"),
 			patch.object(shared_api, "read_locked_user_role_snapshot", return_value=snap),
 			patch.object(shared_api, "record_admin_audit", side_effect=lambda *a, **k: call_order.append(("audit", a, k))) as mock_audit,
 			patch.object(shared_api.frappe, "delete_doc", side_effect=lambda *a, **k: call_order.append("delete")),
