@@ -51,6 +51,8 @@ TENANT_PERMISSION_DOCTYPES = (
 	"Netryx Stock Ledger Entry",
 	"Netryx Stock Transfer",
 	"Netryx Stock Adjustment",
+	"Netryx Purchase Order",
+	"Netryx Purchase Receipt",
 )
 
 EDITABLE_PTYPES = ("read", "write", "create", "delete", "export", "print", "report", "if_owner")
