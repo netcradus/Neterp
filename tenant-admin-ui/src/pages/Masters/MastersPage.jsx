@@ -7,14 +7,24 @@ import { StatusBadge } from '../../components/StatusBadge'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { apiGet, apiPost } from '../../services/api'
 import { CustomizedMasterForm, buildDefaultFormValues, buildEffectiveFormSchema } from './CustomizedMasterForm'
+import { PricingMastersSection } from './PricingMastersSection'
+import { OrganizationMastersSection } from './OrganizationMastersSection'
+import { PRICING_TAB_META } from './pricingMasterValidation'
 
 const PAGE_LENGTH = 15
+
+const ORG_TAB_META = {
+  company: { id: 'company', label: 'Companies', singular: 'Company', isOrgMaster: true },
+  branch: { id: 'branch', label: 'Branches', singular: 'Branch', isOrgMaster: true },
+}
 
 const TABS = [
   { id: 'customer', label: 'Customers', codeLabel: 'Customer Code', nameLabel: 'Customer Name' },
   { id: 'supplier', label: 'Suppliers', codeLabel: 'Supplier Code', nameLabel: 'Supplier Name' },
   { id: 'item', label: 'Items', codeLabel: 'Item Code / SKU', nameLabel: 'Item Name' },
   { id: 'warehouse', label: 'Warehouses', codeLabel: 'Warehouse Code', nameLabel: 'Warehouse Name' },
+  ...Object.values(ORG_TAB_META),
+  ...Object.values(PRICING_TAB_META).map((m) => ({ id: m.id, label: m.label, singular: m.singular, isPricingMaster: true })),
 ]
 
 // Explicit allowlist of master tabs integrated with dynamic Form Customization.
@@ -60,7 +70,15 @@ export function MastersPage({ notify }) {
   const [saving, setSaving] = useState(false)
   const [activeSchema, setActiveSchema] = useState(null)
   const [schemaLoading, setSchemaLoading] = useState(false)
+  const [pricingCanEdit, setPricingCanEdit] = useState(false)
+  const [orgCanEdit, setOrgCanEdit] = useState(false)
+  const pricingSectionRef = useRef(null)
+  const orgSectionRef = useRef(null)
   const modalRequestId = useRef(0)
+
+  const isPricingTab = Boolean(PRICING_TAB_META[tab])
+  const isOrgTab = Boolean(ORG_TAB_META[tab])
+  const isDelegatedTab = isPricingTab || isOrgTab
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -74,19 +92,21 @@ export function MastersPage({ notify }) {
 
   const { data, loading, error, reload } = useAsyncData(
     () =>
-      apiGet('netryx.tenant_api.masters.list_masters', {
-        master_type: tab,
-        search: debouncedSearch,
-        status: statusFilter,
-        limit: PAGE_LENGTH,
-        offset: (page - 1) * PAGE_LENGTH,
-      }),
-    [tab, debouncedSearch, statusFilter, page],
+      isDelegatedTab
+        ? Promise.resolve(null)
+        : apiGet('netryx.tenant_api.masters.list_masters', {
+            master_type: tab,
+            search: debouncedSearch,
+            status: statusFilter,
+            limit: PAGE_LENGTH,
+            offset: (page - 1) * PAGE_LENGTH,
+          }),
+    [tab, isDelegatedTab, debouncedSearch, statusFilter, page],
   )
 
   const optionsQuery = useAsyncData(
-    () => apiGet('netryx.tenant_api.masters.get_master_options'),
-    [tab === 'item'],
+    () => (isDelegatedTab ? Promise.resolve(null) : apiGet('netryx.tenant_api.masters.get_master_options')),
+    [tab === 'item', isDelegatedTab],
   )
 
   const rows = data?.rows || []
@@ -214,12 +234,22 @@ export function MastersPage({ notify }) {
         <div>
           <div className="nx-crumb">Tenant Admin / ERP Masters</div>
           <h1>Master Data</h1>
-          <p className="nx-muted">Manage customers, suppliers, items/SKUs, and warehouse locations.</p>
+          <p className="nx-muted">Manage customers, suppliers, items, warehouses, companies, branches, UOMs, item groups, tax rules, price lists, and item prices.</p>
         </div>
-        {canEdit ? (
-          <button type="button" className="nx-btn nx-btn-primary" onClick={openCreate}>
+        {(isPricingTab ? pricingCanEdit : isOrgTab ? orgCanEdit : canEdit) ? (
+          <button
+            type="button"
+            className="nx-btn nx-btn-primary"
+            onClick={() =>
+              isPricingTab
+                ? pricingSectionRef.current?.openCreate()
+                : isOrgTab
+                  ? orgSectionRef.current?.openCreate()
+                  : openCreate()
+            }
+          >
             <Icon name="plus" size={16} />
-            Add {meta.label.slice(0, -1)}
+            Add {isDelegatedTab ? meta.singular : meta.label.slice(0, -1)}
           </button>
         ) : null}
       </div>
@@ -237,6 +267,24 @@ export function MastersPage({ notify }) {
         ))}
       </div>
 
+      {isOrgTab ? (
+        <OrganizationMastersSection
+          key={tab}
+          ref={orgSectionRef}
+          tab={tab}
+          notify={notify}
+          onCanEditChange={setOrgCanEdit}
+        />
+      ) : isPricingTab ? (
+        <PricingMastersSection
+          key={tab}
+          ref={pricingSectionRef}
+          tab={tab}
+          notify={notify}
+          onCanEditChange={setPricingCanEdit}
+        />
+      ) : (
+      <>
       <div className="nx-card">
         <div className="nx-toolbar">
           <div className="nx-search-box nx-flex-1">
@@ -516,6 +564,8 @@ export function MastersPage({ notify }) {
         </form>
         )}
       </Modal>
+      </>
+      )}
     </div>
   )
 }

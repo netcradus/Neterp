@@ -65,7 +65,12 @@ class TestPhase1SecurityHardening(unittest.TestCase):
 			self.assertEqual(snap["modules"], [])
 			self.assertEqual(snap["entitlement_mode"], "restricted")
 
-	def test_entitlement_active_empty_never_grants_all_modules(self):
+	def test_entitlement_active_empty_grants_all_modules_per_schema(self):
+		"""Option B schema-aligned policy: Active + empty module table includes all 11 modules.
+
+		Matches Netryx Tenant Entitlement DocType schema description for `modules`:
+		"Leave empty to allow every module." (and Shagun-Dev canonical entitlement_policy.py).
+		"""
 		fake_db = SimpleNamespace(exists=lambda *_a: True)
 		doc = SimpleNamespace(get=lambda k, d=None: {
 			"status": "Active",
@@ -78,8 +83,42 @@ class TestPhase1SecurityHardening(unittest.TestCase):
 			patch.object(guards.frappe, "get_single", return_value=doc),
 		):
 			snap = guards.get_entitlement_snapshot()
-		self.assertEqual(snap["modules"], [])
-		self.assertEqual(snap["entitlement_mode"], "empty_restricted")
+		self.assertEqual(len(snap["modules"]), 11)
+		self.assertEqual(snap["modules"], list(guards.ALL_MODULES))
+		self.assertEqual(snap["entitlement_mode"], "all_included")
+
+	def test_entitlement_unknown_and_blank_status_fail_closed(self):
+		fake_db = SimpleNamespace(exists=lambda *_a: True)
+		for bad_status in ("Pending", "Unknown", "", None):
+			with self.subTest(status=repr(bad_status)):
+				doc = SimpleNamespace(get=lambda k, d=None, s=bad_status: {
+					"status": s,
+					"modules": [SimpleNamespace(module="Dashboard")],
+					"plan": "Pro",
+				}.get(k, d))
+				with (
+					patch.object(guards.frappe, "db", fake_db),
+					patch.object(guards.frappe, "local", SimpleNamespace(site="t.localhost")),
+					patch.object(guards.frappe, "get_single", return_value=doc),
+				):
+					snap = guards.get_entitlement_snapshot()
+				self.assertEqual(snap["modules"], [])
+				self.assertEqual(snap["entitlement_mode"], "invalid_status")
+
+	def test_entitlement_not_configured_explicit_modules_respected(self):
+		fake_db = SimpleNamespace(exists=lambda *_a: True)
+		doc = SimpleNamespace(get=lambda k, d=None: {
+			"status": "Not Configured",
+			"modules": [SimpleNamespace(module="Reports")],
+		}.get(k, d))
+		with (
+			patch.object(guards.frappe, "db", fake_db),
+			patch.object(guards.frappe, "local", SimpleNamespace(site="t.localhost")),
+			patch.object(guards.frappe, "get_single", return_value=doc),
+		):
+			snap = guards.get_entitlement_snapshot()
+		self.assertEqual(snap["modules"], ["Reports"])
+		self.assertEqual(snap["entitlement_mode"], "explicit")
 
 	def test_entitlement_not_configured_uses_explicit_baseline_not_all(self):
 		fake_db = SimpleNamespace(exists=lambda *_a: True)
