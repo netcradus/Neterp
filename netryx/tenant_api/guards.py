@@ -5,6 +5,8 @@ from collections.abc import Iterable
 import frappe
 from frappe import _
 
+from netryx.tenant_api.entitlement_policy import is_write_allowed, resolve_entitled_modules
+
 ROLE_SUPER_ADMIN = "Netryx Super Admin"
 ROLE_TENANT_ADMIN = "Netryx Tenant Admin"
 ROLE_TENANT_STAFF = "Netryx Tenant Staff"
@@ -253,16 +255,15 @@ def list_tenant_user_names(enabled_only: bool = False) -> list[str]:
 	return sorted(name for name in candidates if name not in protected)
 
 
-def get_entitlement_snapshot() -> dict:
+def get_entitlement_snapshot(*, for_update: bool = False) -> dict:
 	"""Read the tenant's central entitlement mirror with an explicit fail-closed policy.
 
 	Policy:
 	- DocType missing -> fail-closed (no modules).
-	- Status Suspended / Expired -> fail-closed (no modules).
+	- Status Suspended / Expired / unknown -> fail-closed (no modules).
 	- Explicit module rows present -> strictly those modules.
+	- Status Active with empty module table -> all catalog modules (per DocType schema).
 	- Status Not Configured with empty module table -> explicit baseline modules only.
-	- Active or any other status with empty module table -> fail-closed (no modules;
-	  never silently grants all modules).
 	"""
 	if not frappe.db.exists("DocType", ENTITLEMENT_DOCTYPE):
 		return {
@@ -278,22 +279,35 @@ def get_entitlement_snapshot() -> dict:
 			"last_synced_at": None,
 		}
 
-	doc = frappe.get_single(ENTITLEMENT_DOCTYPE)
-	status = doc.get("status") or "Not Configured"
-	explicit_modules = [row.module for row in (doc.get("modules") or []) if row.module]
-
-	if status in ("Suspended", "Expired"):
-		effective_modules: list[str] = []
-		entitlement_mode = "restricted"
-	elif explicit_modules:
-		effective_modules = explicit_modules
-		entitlement_mode = "explicit"
-	elif status == "Not Configured":
-		effective_modules = list(DEFAULT_UNCONFIGURED_MODULES)
-		entitlement_mode = "default_unconfigured"
+	if for_update:
+		doc = frappe.db.get_singles_dict(ENTITLEMENT_DOCTYPE, for_update=True) or {}
+		explicit_modules = (
+			frappe.db.sql(
+				"""
+				SELECT module FROM `tabNetryx Entitled Module`
+				WHERE parent = %s AND parenttype = %s AND parentfield = 'modules'
+				ORDER BY idx
+				FOR UPDATE
+				""",
+				(ENTITLEMENT_DOCTYPE, ENTITLEMENT_DOCTYPE),
+				pluck=True,
+			)
+			if frappe.db.table_exists("Netryx Entitled Module")
+			else []
+		)
 	else:
-		effective_modules = []
-		entitlement_mode = "empty_restricted"
+		doc = frappe.get_single(ENTITLEMENT_DOCTYPE)
+		explicit_modules = [row.module for row in (doc.get("modules") or []) if row.module]
+
+	raw_status = doc.get("status")
+	status = raw_status if isinstance(raw_status, str) and raw_status else "Unknown"
+
+	effective_modules, entitlement_mode = resolve_entitled_modules(
+		status,
+		explicit_modules,
+		ALL_MODULES,
+		DEFAULT_UNCONFIGURED_MODULES,
+	)
 
 	return {
 		"tenant_id": doc.get("tenant_id") or frappe.local.site,
@@ -307,6 +321,40 @@ def get_entitlement_snapshot() -> dict:
 		"modules": effective_modules,
 		"last_synced_at": str(doc.get("last_synced_at")) if doc.get("last_synced_at") else None,
 	}
+
+
+def require_active_entitlement(
+	ctx: dict | None = None,
+	*,
+	action: str = "modify tenant data",
+	for_update: bool = False,
+	entitlement: dict | None = None,
+) -> dict:
+	"""Block tenant write operations when entitlement status is Suspended, Expired, or invalid.
+
+	Preserves documented behavior:
+	- Super Admin is never blocked.
+	- Missing entitlement DocType (unmigrated/fresh site) and ``Not Configured`` remain allowed.
+	- ``Active`` remains allowed.
+	- ``Suspended``, ``Expired``, and unknown/invalid statuses raise ``frappe.PermissionError``.
+	"""
+	resolved_ctx = ctx if ctx is not None else require_tenant_admin()
+	if isinstance(resolved_ctx, dict) and resolved_ctx.get("role_mode") == "super":
+		return resolved_ctx
+
+	snapshot = entitlement if entitlement is not None else get_entitlement_snapshot(for_update=for_update)
+	if snapshot.get("entitlement_mode") == "missing":
+		return resolved_ctx
+
+	status = snapshot.get("status")
+	if not is_write_allowed(status):
+		frappe.throw(
+			_("This tenant workspace is {0}. You cannot {1} until the subscription is restored.").format(
+				status or "Unavailable", action
+			),
+			frappe.PermissionError,
+		)
+	return resolved_ctx
 
 
 def get_storage_usage_gb() -> float:
