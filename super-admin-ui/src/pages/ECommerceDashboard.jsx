@@ -59,7 +59,9 @@ function Trend({ value, label = "vs previous period" }) {
 function MetricCard({ icon, label, value, note, trend, tone = "orange", onClick }) {
   return (
     <article
-      className={`ec-card ec-kpi ec-kpi-${tone} ec-clickable`}
+      className={`ec-card ec-kpi ec-kpi-${tone} ${
+      label === "STORE PASSBOOK" ? "ec-kpi-passbook" : ""
+    } ec-clickable`}
       role="button"
       tabIndex={0}
       onClick={onClick}
@@ -226,9 +228,64 @@ export default function ECommerceDashboard({ onNavigate, data, onRefresh }) {
   const isPreview = !data;
   const base = data || SAMPLE_DATA;
 
-  // Real period-specific data can be supplied as data.periods["7 days"], etc.
-  const dashboard = data?.periods?.[period] || base;
+  // Prefer supplied period-specific data. Local preview data is derived
+  // from the existing 30-day sample baseline.
+  const previewFactors = {
+    "7 days": 7 / 30,
+    "30 days": 1,
+    "90 days": 3
+  };
 
+  const factor = previewFactors[period] || 1;
+
+  const periodPreview = isPreview ? {
+    ...base,
+    revenue: Math.round(base.revenue * factor),
+    revenueGrowth: period === "7 days" ? 2.4
+      : period === "30 days" ? base.revenueGrowth : 8.1,
+    orders: Math.round(base.orders * factor),
+    customers: Math.round(base.customers * factor),
+    todayRevenue: base.todayRevenue,
+    newOrders: base.newOrders,
+    returningCustomers: Math.round(base.returningCustomers * factor),
+    pendingOrders: Math.round(base.pendingOrders * factor),
+    processingOrders: Math.round(base.processingOrders * factor),
+    shippedOrders: Math.round(base.shippedOrders * factor),
+    deliveredOrders: Math.round(base.deliveredOrders * factor),
+    completedSales: base.completedSales == null ? undefined
+      : Math.round(base.completedSales * factor),
+    pendingSales: base.pendingSales == null ? undefined
+      : Math.round(base.pendingSales * factor),
+    purchaseOrders: base.purchaseOrders == null ? undefined
+      : Math.round(base.purchaseOrders * factor),
+    receivedPurchases: base.receivedPurchases == null ? undefined
+      : Math.round(base.receivedPurchases * factor),
+    pendingPurchases: base.pendingPurchases == null ? undefined
+      : Math.round(base.pendingPurchases * factor),
+    pendingReturns: base.pendingReturns == null ? undefined
+      : Math.round(base.pendingReturns * factor),
+    approvedReturns: base.approvedReturns == null ? undefined
+      : Math.round(base.approvedReturns * factor),
+    refundedReturns: base.refundedReturns == null ? undefined
+      : Math.round(base.refundedReturns * factor),
+    paymentSuccessRate: period === "7 days" ? 96.2
+      : period === "30 days" ? 94.5 : 95.1,
+    returnRate: period === "7 days" ? 2.1
+      : period === "30 days" ? 3.4 : 3.0,
+    products: (base.products || []).map(product => ({
+      ...product,
+      sold: Math.round(Number(product.sold || 0) * factor),
+      revenue: Math.round(Number(product.revenue || 0) * factor)
+    })),
+    revenueSeries: (base.revenueSeries || []).map(value =>
+      Math.max(1, Math.round(value * factor))
+    ),
+    salesSeries: (base.salesSeries || []).map(value =>
+      Math.max(1, Math.round(value * factor))
+    )
+  } : base;
+
+  const dashboard = data?.periods?.[period] || periodPreview;
   const hasPeriodData = Boolean(data?.periods?.[period]);
 
   const orderTotal =
@@ -393,6 +450,15 @@ export default function ECommerceDashboard({ onNavigate, data, onRefresh }) {
 
         <div className="ec-kpi-grid">
           <MetricCard
+            icon="₹"
+            label="Revenue"
+            onClick={() => onNavigate?.("sec:E-Commerce:RevenueLedger")}
+            value={money(dashboard.revenue)}
+            trend={dashboard.revenueGrowth}
+            note={`${period} revenue`}
+            tone="orange"
+          />
+          <MetricCard
             icon="▦"
             label="Products"
             onClick={() => onNavigate?.("sec:E-Commerce:Products")}
@@ -427,6 +493,14 @@ export default function ECommerceDashboard({ onNavigate, data, onRefresh }) {
               : "—"}
             note="Orders returned by customers"
             tone="purple"
+          />
+          <MetricCard
+            icon="▤"
+            label="STORE PASSBOOK"
+            onClick={() => onNavigate?.("sec:E-Commerce:Passbook")}
+            value="View ledger"
+            note="Monthly statements · Transactions"
+            tone="orange"
           />
         </div>
       </section>

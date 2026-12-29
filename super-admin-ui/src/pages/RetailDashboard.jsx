@@ -1,6 +1,7 @@
 
 import React, { useMemo, useState, useCallback } from "react";
 import "./ECommerceDashboard.css";
+import "./RetailDashboard.css";
 
 const SAMPLE_DATA = {
   todayRevenue: 2450,
@@ -20,6 +21,14 @@ const SAMPLE_DATA = {
   processingOrders: 4,
   shippedOrders: 6,
   deliveredOrders: 3,
+  completedSales: 14,
+  pendingSales: 4,
+  purchaseOrders: 3,
+  receivedPurchases: 1,
+  pendingPurchases: 2,
+  pendingReturns: 2,
+  approvedReturns: 1,
+  refundedReturns: 0,
   products: [
     { name: "Classic Cotton Shirt", sku: "PRD-001", sold: 12, revenue: 2400, stock: 34, status: "In stock" },
     { name: "Everyday Sneakers", sku: "PRD-002", sold: 8, revenue: 3200, stock: 5, status: "Low stock" },
@@ -226,9 +235,64 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
   const isPreview = !data;
   const base = data || SAMPLE_DATA;
 
-  // Real period-specific data can be supplied as data.periods["7 days"], etc.
-  const dashboard = data?.periods?.[period] || base;
+  // Prefer supplied period-specific data. Local preview data is derived
+  // from the existing 30-day sample baseline.
+  const previewFactors = {
+    "7 days": 7 / 30,
+    "30 days": 1,
+    "90 days": 3
+  };
 
+  const factor = previewFactors[period] || 1;
+
+  const periodPreview = isPreview ? {
+    ...base,
+    revenue: Math.round(base.revenue * factor),
+    revenueGrowth: period === "7 days" ? 2.4
+      : period === "30 days" ? base.revenueGrowth : 8.1,
+    orders: Math.round(base.orders * factor),
+    customers: Math.round(base.customers * factor),
+    todayRevenue: base.todayRevenue,
+    newOrders: base.newOrders,
+    returningCustomers: Math.round(base.returningCustomers * factor),
+    pendingOrders: Math.round(base.pendingOrders * factor),
+    processingOrders: Math.round(base.processingOrders * factor),
+    shippedOrders: Math.round(base.shippedOrders * factor),
+    deliveredOrders: Math.round(base.deliveredOrders * factor),
+    completedSales: base.completedSales == null ? undefined
+      : Math.round(base.completedSales * factor),
+    pendingSales: base.pendingSales == null ? undefined
+      : Math.round(base.pendingSales * factor),
+    purchaseOrders: base.purchaseOrders == null ? undefined
+      : Math.round(base.purchaseOrders * factor),
+    receivedPurchases: base.receivedPurchases == null ? undefined
+      : Math.round(base.receivedPurchases * factor),
+    pendingPurchases: base.pendingPurchases == null ? undefined
+      : Math.round(base.pendingPurchases * factor),
+    pendingReturns: base.pendingReturns == null ? undefined
+      : Math.round(base.pendingReturns * factor),
+    approvedReturns: base.approvedReturns == null ? undefined
+      : Math.round(base.approvedReturns * factor),
+    refundedReturns: base.refundedReturns == null ? undefined
+      : Math.round(base.refundedReturns * factor),
+    paymentSuccessRate: period === "7 days" ? 96.2
+      : period === "30 days" ? 94.5 : 95.1,
+    returnRate: period === "7 days" ? 2.1
+      : period === "30 days" ? 3.4 : 3.0,
+    products: (base.products || []).map(product => ({
+      ...product,
+      sold: Math.round(Number(product.sold || 0) * factor),
+      revenue: Math.round(Number(product.revenue || 0) * factor)
+    })),
+    revenueSeries: (base.revenueSeries || []).map(value =>
+      Math.max(1, Math.round(value * factor))
+    ),
+    salesSeries: (base.salesSeries || []).map(value =>
+      Math.max(1, Math.round(value * factor))
+    )
+  } : base;
+
+  const dashboard = data?.periods?.[period] || periodPreview;
   const hasPeriodData = Boolean(data?.periods?.[period]);
 
   const orderTotal =
@@ -236,6 +300,12 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
     Number(dashboard.processingOrders || 0) +
     Number(dashboard.shippedOrders || 0) +
     Number(dashboard.deliveredOrders || 0);
+
+  const purchaseTotal = Number(dashboard.purchaseOrders || 0);
+  const returnTotal =
+    Number(dashboard.pendingReturns || 0) +
+    Number(dashboard.approvedReturns || 0) +
+    Number(dashboard.refundedReturns || 0);
 
   const refresh = useCallback(async () => {
     if (!onRefresh || refreshing) return;
@@ -287,7 +357,7 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
         <div>
           <div className="ec-breadcrumb">Workspace <span>/</span> Retail</div>
           <h1>Your store at a glance<span>.</span></h1>
-          <p>Understand sales, customers, orders and store performance in one place.</p>
+          <p>Manage products, customers, sales, inventory, purchases and returns in one place.</p>
         </div>
 
         <div className="ec-header-actions">
@@ -331,10 +401,10 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
             className="ec-float-card ec-float-top ec-navigable"
             role="button"
             tabIndex={0}
-            title="Double-click to open Payments"
-            onDoubleClick={() => onNavigate?.("sec:Retail:Payments")}
+            title="Double-click to open Sales"
+            onDoubleClick={() => onNavigate?.("sec:Retail:Sales")}
             onKeyDown={e => {
-              if (e.key === "Enter") onNavigate?.("sec:Retail:Payments")
+              if (e.key === "Enter") onNavigate?.("sec:Retail:Sales")
             }}
           >
             <span>Today's sales</span>
@@ -345,10 +415,10 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
             className="ec-float-card ec-float-bottom ec-navigable"
             role="button"
             tabIndex={0}
-            title="Double-click to open Orders"
-            onDoubleClick={() => onNavigate?.("sec:Retail:Orders")}
+            title="Double-click to open Purchases"
+            onDoubleClick={() => onNavigate?.("sec:Retail:Purchases")}
             onKeyDown={e => {
-              if (e.key === "Enter") onNavigate?.("sec:Retail:Orders")
+              if (e.key === "Enter") onNavigate?.("sec:Retail:Purchases")
             }}
           >
             <span>New sales</span>
@@ -393,6 +463,15 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
 
         <div className="ec-kpi-grid">
           <MetricCard
+            icon="₹"
+            label="Monthly Revenue"
+            value={money(dashboard.revenue)}
+            trend={dashboard.revenueGrowth}
+            note="Monthly revenue ledger"
+            tone="orange"
+            onClick={() => onNavigate?.("sec:Retail:RevenueLedger")}
+          />
+          <MetricCard
             icon="▦"
             label="Products"
             value={number(products.length)}
@@ -401,28 +480,36 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
             onClick={() => onNavigate?.("sec:Retail:Products")}
           />
           <MetricCard
-            icon="♙"
-            label="Customers"
-            value={number(dashboard.customers)}
-            note="Registered store customers"
-            tone="blue"
-            onClick={() => onNavigate?.("sec:Retail:Customers")}
-          />
-          <MetricCard
             icon="₹"
             label="Sales"
             value={number(dashboard.orders)}
-            note="Total sales transactions"
+            note={`${number(dashboard.completedSales ?? dashboard.orders)} completed sales`}
             tone="green"
             onClick={() => onNavigate?.("sec:Retail:Sales")}
           />
           <MetricCard
-            icon="▣"
-            label="Inventory"
-            value={number(products.reduce((sum, p) => sum + Number(p.stock || 0), 0))}
-            note="Available stock units"
+            icon="↥"
+            label="Purchases"
+            value={number(purchaseTotal)}
+            note={`${number(dashboard.pendingPurchases)} awaiting receipt`}
+            tone="blue"
+            onClick={() => onNavigate?.("sec:Retail:Purchases")}
+          />
+          <MetricCard
+            icon="↩"
+            label="Returns"
+            value={number(returnTotal)}
+            note={`${number(dashboard.pendingReturns)} pending review`}
             tone="purple"
-            onClick={() => onNavigate?.("sec:Retail:Inventory")}
+            onClick={() => onNavigate?.("sec:Retail:Returns")}
+          />
+          <MetricCard
+            icon="▤"
+            label="Store Passbook"
+            value="View ledger"
+            note="Monthly statements · Transactions"
+            tone="orange"
+            onClick={() => onNavigate?.("sec:Retail:Passbook")}
           />
         </div>
       </section>
@@ -432,7 +519,7 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
           <div>
             <span className="ec-eyebrow">SALES ANALYTICS</span>
             <h2>Track your store performance</h2>
-            <p>Understand revenue trends and how customers pay.</p>
+            <p>Understand revenue trends and daily sales activity.</p>
           </div>
         </div>
 
@@ -476,7 +563,7 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
           <div>
             <span className="ec-eyebrow">DAILY OPERATIONS</span>
             <h2>Manage store operations</h2>
-            <p>Monitor sales, customers and inventory health.</p>
+            <p>Monitor sales, customer activity, stock, purchases and returns.</p>
           </div>
         </div>
 
@@ -485,26 +572,22 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
             <PanelHeading eyebrow="SALES" title="Sales overview"
               description="Track store sales activity." />
             <div className="ec-status-list">
-              <StatusRow label="Sales transactions" count={dashboard.orders || 0}
-                total={dashboard.orders || 0} tone="orange" />
+              <StatusRow
+                label="Completed sales"
+                count={dashboard.completedSales ?? dashboard.orders ?? 0}
+                total={dashboard.orders || 0}
+                tone="green"
+              />
+              <StatusRow
+                label="Pending sales"
+                count={dashboard.pendingSales || 0}
+                total={dashboard.orders || 0}
+                tone="orange"
+              />
             </div>
             <button className="ec-button ec-button-secondary"
               onClick={() => onNavigate?.("sec:Retail:Sales")}>
               View sales ↗
-            </button>
-          </article>
-
-          <article className="ec-card ec-panel">
-            <PanelHeading eyebrow="CUSTOMERS" title="Customer activity"
-              description="Review returning customer activity." />
-            <div className="ec-status-list">
-              <StatusRow label="Returning customers"
-                count={dashboard.returningCustomers || 0}
-                total={dashboard.customers || 0} tone="blue" />
-            </div>
-            <button className="ec-button ec-button-secondary"
-              onClick={() => onNavigate?.("sec:Retail:Customers")}>
-              View customers ↗
             </button>
           </article>
 
@@ -522,6 +605,58 @@ export default function RetailDashboard({ onNavigate, data, onRefresh }) {
             <button className="ec-button ec-button-secondary"
               onClick={() => onNavigate?.("sec:Retail:Inventory")}>
               View inventory ↗
+            </button>
+          </article>
+
+          <article className="ec-card ec-panel">
+            <PanelHeading eyebrow="PURCHASES" title="Supplier purchases"
+              description="Track purchase orders and incoming stock." />
+            <div className="ec-status-list">
+              <StatusRow
+                label="Received"
+                count={dashboard.receivedPurchases || 0}
+                total={purchaseTotal}
+                tone="green"
+              />
+              <StatusRow
+                label="Pending receipt"
+                count={dashboard.pendingPurchases || 0}
+                total={purchaseTotal}
+                tone="orange"
+              />
+            </div>
+            <button className="ec-button ec-button-secondary"
+              onClick={() => onNavigate?.("sec:Retail:Purchases")}>
+              View purchases ↗
+            </button>
+          </article>
+
+          <article className="ec-card ec-panel">
+            <PanelHeading eyebrow="RETURNS" title="Returns overview"
+              description="Review returned items and resolution status." />
+            <div className="ec-status-list">
+              <StatusRow
+                label="Pending review"
+                count={dashboard.pendingReturns || 0}
+                total={returnTotal}
+                tone="orange"
+              />
+              <StatusRow
+                label="Approved"
+                count={dashboard.approvedReturns || 0}
+                total={returnTotal}
+                tone="blue"
+              />
+              <StatusRow
+                label="Refunded"
+                count={dashboard.refundedReturns || 0}
+                total={returnTotal}
+                tone="green"
+              />
+            </div>
+            <button className="ec-button ec-button-secondary"
+              onClick={() => onNavigate?.("sec:Retail:Returns")}>
+              View returns ↗
             </button>
           </article>
         </div>

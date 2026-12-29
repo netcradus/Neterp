@@ -1,0 +1,242 @@
+.ec-module-book {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ec-module-book .ec-page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ec-module-book .ec-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 14px;
+  color: var(--text-muted, #999);
+  font-size: 12px;
+}
+
+.ec-module-book .ec-breadcrumb button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.ec-module-book .ec-breadcrumb button:hover {
+  color: #f47721;
+}
+
+.ec-book-export,
+.ec-book-filters > button {
+  border: 1px solid rgba(244,119,33,.4);
+  border-radius: 9px;
+  padding: 10px 14px;
+  background: rgba(244,119,33,.1);
+  color: #f47721;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ec-book-preview {
+  padding: 11px 14px;
+  border: 1px solid rgba(244,119,33,.25);
+  border-radius: 10px;
+  background: rgba(244,119,33,.07);
+  color: var(--text-muted, #999);
+  font-size: 12px;
+}
+
+.ec-book-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ec-book-summary article {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid var(--border-color, rgba(128,128,128,.2));
+  border-radius: 13px;
+  background: var(--card-bg, var(--panel, #171c26));
+}
+
+.ec-book-summary span {
+  color: var(--text-muted, #999);
+  font-size: 12px;
+}
+
+.ec-book-summary strong {
+  color: var(--text-color, inherit);
+  font-size: 23px;
+  overflow-wrap: anywhere;
+}
+
+.ec-book-panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border-color, rgba(128,128,128,.2));
+  border-radius: 15px;
+  background: var(--card-bg, var(--panel, #171c26));
+}
+
+.ec-book-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.ec-book-panel-heading h2 {
+  margin: 0 0 5px;
+  font-size: 18px;
+}
+
+.ec-book-panel-heading p,
+.ec-book-panel-heading > span {
+  margin: 0;
+  color: var(--text-muted, #999);
+  font-size: 12px;
+}
+
+.ec-book-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.ec-book-filters input,
+.ec-book-filters select {
+  min-height: 39px;
+  min-width: 130px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color, rgba(128,128,128,.25));
+  border-radius: 8px;
+  background: var(--input-bg, var(--card-bg, #171c26));
+  color: var(--text-color, inherit);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ec-book-filters input[type="search"] {
+  flex: 1 1 220px;
+}
+
+.ec-book-filters label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-muted, #999);
+  font-size: 12px;
+}
+
+.ec-book-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ec-book-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  min-width: 720px;
+}
+
+.ec-book-table th,
+.ec-book-table td {
+  padding: 13px 12px;
+  border-bottom: 1px solid var(--border-color, rgba(128,128,128,.15));
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.ec-book-table th {
+  color: var(--text-muted, #999);
+  font-weight: 600;
+}
+
+.ec-book-table td {
+  color: var(--text-color, inherit);
+}
+
+.ec-book-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: rgba(128,128,128,.12);
+  font-size: 11px;
+}
+
+.ec-book-status.active,
+.ec-book-status.successful,
+.ec-book-status.delivered,
+.ec-book-status.healthy,
+.ec-book-status.completed,
+.ec-book-status.received {
+  color: #20a66a;
+  background: rgba(32,166,106,.12);
+}
+
+.ec-book-status.pending,
+.ec-book-status.requested,
+.ec-book-status.low-stock,
+.ec-book-status.processing {
+  color: #d99a32;
+  background: rgba(217,154,50,.12);
+}
+
+.ec-book-status.inactive,
+.ec-book-status.failed,
+.ec-book-status.cancelled,
+.ec-book-status.out-of-stock,
+.ec-book-status.rejected {
+  color: #d66a6a;
+  background: rgba(214,106,106,.12);
+}
+
+.ec-book-empty {
+  padding: 30px !important;
+  color: var(--text-muted, #999) !important;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .ec-book-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .ec-module-book .ec-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ec-book-panel {
+    padding: 14px;
+  }
+
+  .ec-book-filters label {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 380px) {
+  .ec-book-summary {
+    grid-template-columns: 1fr;
+  }
+}

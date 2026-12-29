@@ -83,13 +83,17 @@ def list_plans():
             "plan_name",
             "plan_code",
             "description",
-            "subscription_plan",
             "user_limit",
             "storage_limit_gb",
             "sector_limit",
             "allow_chat",
             "allow_custom_branding",
-            "enabled"
+            "enabled",
+            "custom_pricing",
+            "monthly_price",
+            "quarterly_price",
+            "half_yearly_price",
+            "yearly_price"
         ],
         order_by="creation desc"
     )
@@ -153,6 +157,7 @@ def _get_tenant_data(tenant):
         "active_users": tenant.active_users,
         "storage_limit_gb": tenant.storage_limit_gb,
         "used_storage_gb": tenant.used_storage_gb,
+        "start_date": tenant.start_date,
         "expiry_date": tenant.expiry_date,
         "status": tenant.status,
         "company_logo": tenant.company_logo,
@@ -190,6 +195,7 @@ def create_tenant(payload: Any):
         "active_users",
         "storage_limit_gb",
         "used_storage_gb",
+        "start_date",
         "expiry_date",
         "status",
         "sectors",
@@ -329,7 +335,9 @@ def update_tenant(name: str, payload: Any):
         "active_users",
         "storage_limit_gb",
         "used_storage_gb",
+        "start_date",
         "expiry_date",
+        "status",
         "sectors",
         "company_logo",
         "favicon"
@@ -590,13 +598,17 @@ def create_plan(payload):
         "plan_name",
         "plan_code",
         "description",
-        "subscription_plan",
         "user_limit",
         "storage_limit_gb",
         "sector_limit",
         "allow_chat",
         "allow_custom_branding",
-        "enabled"
+        "enabled",
+        "custom_pricing",
+        "monthly_price",
+        "quarterly_price",
+        "half_yearly_price",
+        "yearly_price"
     }
 
     if not isinstance(payload, dict):
@@ -649,13 +661,17 @@ def update_plan(name, payload):
     allowed = {
         "plan_code",
         "description",
-        "subscription_plan",
         "user_limit",
         "storage_limit_gb",
         "sector_limit",
         "allow_chat",
         "allow_custom_branding",
-        "enabled"
+        "enabled",
+        "custom_pricing",
+        "monthly_price",
+        "quarterly_price",
+        "half_yearly_price",
+        "yearly_price"
     }
 
     if not isinstance(payload, dict):
