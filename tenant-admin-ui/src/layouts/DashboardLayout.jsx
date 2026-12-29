@@ -5,6 +5,7 @@ const NAV_ITEMS = [
   { id: 'overview', label: 'Dashboard', icon: 'overview', section: 'Workspace' },
   { id: 'masters', label: 'Masters', icon: 'masters', section: 'ERP' },
   { id: 'inventory', label: 'Inventory & Stock', icon: 'inventory', section: 'ERP' },
+  { id: 'purchasing', label: 'Purchasing', icon: 'inventory', section: 'ERP' },
   { id: 'users', label: 'Users', icon: 'users', section: 'Workspace' },
   { id: 'roles', label: 'Roles & Permissions', icon: 'roles', section: 'Workspace' },
   { id: 'customization', label: 'Form Customization', icon: 'settings', section: 'Workspace' },

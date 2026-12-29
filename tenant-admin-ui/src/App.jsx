@@ -7,6 +7,7 @@ import { CustomizationPage } from './pages/Customization/CustomizationPage'
 import { DashboardPage } from './pages/Dashboard/DashboardPage'
 import { InventoryPage } from './pages/Inventory/InventoryPage'
 import { MastersPage } from './pages/Masters/MastersPage'
+import { PurchasingPage } from './pages/Purchasing/PurchasingPage'
 import { NotificationsPage } from './pages/Notifications/NotificationsPage'
 import { ReportsPage } from './pages/Reports/ReportsPage'
 import { RolesPage } from './pages/Roles/RolesPage'
@@ -20,6 +21,7 @@ const VALID_PAGES = new Set([
   'overview',
   'masters',
   'inventory',
+  'purchasing',
   'users',
   'roles',
   'apps',
@@ -182,6 +184,7 @@ export default function App() {
         {activePage === 'overview' && <DashboardPage onNavigate={navigate} />}
         {activePage === 'masters' && <MastersPage notify={notify} />}
         {activePage === 'inventory' && <InventoryPage notify={notify} />}
+        {activePage === 'purchasing' && <PurchasingPage notify={notify} />}
         {activePage === 'users' && <UsersPage notify={notify} currentUser={session.user} />}
         {activePage === 'roles' && <RolesPage notify={notify} />}
         {activePage === 'apps' && <AppsPage notify={notify} onNavigate={navigate} />}
