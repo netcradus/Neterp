@@ -1,0 +1,155 @@
+{
+ "actions": [],
+ "autoname": "format:COMP-{#####}",
+ "creation": "2026-12-29 10:30:00.000000",
+ "description": "Tenant Company master serving as foundation for branches, purchasing, sales, and accounting.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company_code",
+  "company_name",
+  "status",
+  "is_default",
+  "column_break_company",
+  "default_currency",
+  "fiscal_year_start",
+  "fiscal_year_end",
+  "country",
+  "tax_id",
+  "section_desc",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "company_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company Code",
+   "length": 30,
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "company_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company Name",
+   "length": 140,
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Active\nInactive",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_default",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Is Default"
+  },
+  {
+   "fieldname": "column_break_company",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "INR",
+   "fieldname": "default_currency",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Default Currency",
+   "length": 8,
+   "reqd": 1
+  },
+  {
+   "fieldname": "fiscal_year_start",
+   "fieldtype": "Date",
+   "label": "Fiscal Year Start"
+  },
+  {
+   "fieldname": "fiscal_year_end",
+   "fieldtype": "Date",
+   "label": "Fiscal Year End"
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Data",
+   "label": "Country",
+   "length": 80
+  },
+  {
+   "fieldname": "tax_id",
+   "fieldtype": "Data",
+   "label": "Tax ID",
+   "length": 60
+  },
+  {
+   "fieldname": "section_desc",
+   "fieldtype": "Section Break",
+   "label": "Description"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-29 10:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Netryx",
+ "name": "Netryx Company",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 0,
+   "read": 1,
+   "role": "Netryx Tenant Admin",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "read": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "read": 1,
+   "role": "Netryx Tenant Staff",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "read": 1,
+   "role": "Tenant Staff",
+   "write": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
