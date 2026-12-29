@@ -117,6 +117,60 @@ def load_uom_precision_overrides() -> dict[str, dict[str, Any]]:
 	return normalize_uom_overrides(parsed, strict=False)
 
 
+def validate_precision_int(raw_prec: object, *, label: str = "Quantity precision") -> int:
+	"""Strictly validate quantity precision as a real integer in [MIN_PRECISION, MAX_PRECISION].
+
+	Rejects booleans, floats (including 1.5, 2.0, NaN, Infinity), None, and strings.
+	"""
+	if type(raw_prec) is not int:
+		raise ValueError(f"{label} must be an integer between {MIN_PRECISION} and {MAX_PRECISION}.")
+	if not MIN_PRECISION <= raw_prec <= MAX_PRECISION:
+		raise ValueError(f"{label} must be between {MIN_PRECISION} and {MAX_PRECISION}.")
+	return raw_prec
+
+
+def sync_uom_override(
+	uom_label: str,
+	*,
+	must_be_whole_number: bool,
+	precision: int,
+	remove: bool = False,
+	previous_uom_label: str | None = None,
+) -> dict[str, dict[str, Any]]:
+	"""Safely sync a single UOM Master rule into ``netryx_uom_precision_settings``.
+
+	Preserves unrelated overrides and never modifies historical stock ledger records.
+	"""
+	from frappe.defaults import set_default
+
+	clean_label = _WHITESPACE_RE.sub(" ", str(uom_label or "").strip())
+	if not clean_label:
+		raise ValueError("UOM name must be non-empty text.")
+	key = normalize_uom_key(clean_label)
+
+	current = load_uom_precision_overrides()
+	if previous_uom_label:
+		prev_key = normalize_uom_key(previous_uom_label)
+		if prev_key != key:
+			current.pop(prev_key, None)
+
+	if remove:
+		current.pop(key, None)
+	else:
+		whole = bool(must_be_whole_number)
+		prec = 0 if whole else validate_precision_int(precision, label=f"Precision for UOM '{clean_label}'")
+		if prec == 0:
+			whole = True
+		current[key] = {
+			"uom": clean_label,
+			"must_be_whole_number": whole,
+			"precision": prec,
+		}
+
+	set_default(UOM_SETTINGS_DEFAULT_KEY, json.dumps(current, sort_keys=True), parent="__default")
+	return current
+
+
 def normalize_uom_overrides(
 	raw_settings: Mapping[str, Any],
 	*,
@@ -154,14 +208,11 @@ def normalize_uom_overrides(
 			precision = 0
 		else:
 			raw_prec = raw_rule.get("precision", DEFAULT_FRACTIONAL_PRECISION)
-			if type(raw_prec) is not int:
+			try:
+				precision = validate_precision_int(raw_prec, label=f"Precision for UOM '{clean_label}'")
+			except ValueError:
 				if strict:
-					raise ValueError(f"Precision for UOM '{clean_label}' must be an integer between {MIN_PRECISION} and {MAX_PRECISION}.")
-				continue
-			precision = raw_prec
-			if not MIN_PRECISION <= precision <= MAX_PRECISION:
-				if strict:
-					raise ValueError(f"Precision for UOM '{clean_label}' must be between {MIN_PRECISION} and {MAX_PRECISION}.")
+					raise
 				continue
 			if precision == 0:
 				must_be_whole = True
