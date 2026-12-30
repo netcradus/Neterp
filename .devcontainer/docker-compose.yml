@@ -1,0 +1,3 @@
+services:
+  frappe:
+    working_dir: /workspace

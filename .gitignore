@@ -55,8 +55,8 @@ jspm_packages/
 .aider*
 
 # Netryx local development (live bench lives inside this repo; never commit it)
+/docker/devcontainer-example/secrets/
 /development/
-/.devcontainer/
 *.sql
 *.sql.gz
 *.tar.gz
