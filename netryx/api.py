@@ -16,6 +16,7 @@ from netryx.tenant_api.guards import (
 	refresh_user_management_snapshot,
 	require_authenticated_tenant_user,
 	require_tenant_admin,
+	set_password_change_required,
 )
 
 
@@ -145,12 +146,29 @@ def update_my_profile(
 
 
 @frappe.whitelist(methods=["POST"])
-def change_my_password(old_password: str, new_password: str) -> dict | str | None:
+def change_my_password(
+	old_password: str,
+	new_password: str,
+	confirm_password: str | None = None,
+) -> dict | str | None:
 	"""Change the current user's password via Frappe's authenticated password handler."""
 	_current_user_doc()
 
 	if not old_password or not new_password:
 		frappe.throw("Current and new passwords are required.")
+
+	if old_password == new_password:
+		frappe.throw("New password must be different from your current password.")
+
+	from netryx.tenant_api.users import _validate_password_value
+
+	_validate_password_value(
+		new_password,
+		confirm_password=confirm_password,
+		require_confirm=confirm_password is not None,
+		label="New password",
+		check_strength=True,
+	)
 
 	from frappe.core.doctype.user.user import update_password
 
@@ -159,6 +177,85 @@ def change_my_password(old_password: str, new_password: str) -> dict | str | Non
 		old_password=old_password,
 		logout_all_sessions=1,
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def complete_first_login_password_change(
+	new_password: str,
+	confirm_password: str,
+) -> dict:
+	"""Complete mandatory first-login password change for users with a temporary password."""
+	ctx = require_authenticated_tenant_user(allow_password_change_pending=True)
+	username = ctx["user"]
+
+	if ctx.get("role_mode") == "super":
+		frappe.throw("First-login temporary password flow does not apply to Super Admin accounts.", frappe.PermissionError)
+
+	if not ctx.get("must_change_password"):
+		frappe.throw("No mandatory password change is pending for this account.", frappe.ValidationError)
+
+	account = ctx.get("account") or {}
+	user_data = (
+		account.get("first_name"),
+		account.get("middle_name"),
+		account.get("last_name"),
+		account.get("email"),
+		account.get("birth_date"),
+	)
+	from netryx.tenant_api.users import _validate_password_value
+
+	clean_password = _validate_password_value(
+		new_password,
+		confirm_password=confirm_password,
+		require_confirm=True,
+		label="New password",
+		check_strength=True,
+		user_data=user_data,
+	)
+
+	from frappe.utils.password import Auth, passlibctx
+	from frappe.utils.password import update_password as _update_password_hash
+
+	current_rows = (
+		frappe.qb.from_(Auth)
+		.select(Auth.password)
+		.where(
+			(Auth.doctype == "User")
+			& (Auth.name == username)
+			& (Auth.fieldname == "password")
+			& (Auth.encrypted == 0)
+		)
+		.limit(1)
+		.run(as_dict=True)
+	)
+	if current_rows and current_rows[0].get("password") and passlibctx.verify(clean_password, current_rows[0]["password"]):
+		frappe.throw("New password must be different from your temporary password.", frappe.ValidationError)
+
+	_update_password_hash(user=username, pwd=clean_password, logout_all_sessions=1)
+	frappe.db.set_value(
+		"User",
+		username,
+		{
+			"last_password_reset_date": today(),
+			"reset_password_key": "",
+			"last_reset_password_key_generated_on": None,
+		},
+		update_modified=False,
+	)
+	set_password_change_required(username, False)
+	record_admin_audit(
+		"Users",
+		"First-Login Password Changed",
+		f"User {username} completed mandatory first-login password change.",
+		target=username,
+	)
+	frappe.db.commit()
+
+	return {
+		"success": True,
+		"must_change_password": 0,
+		"home_route": "/tenant",
+	}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -27,7 +27,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Module",
-   "options": "Dashboard\nChat\nEmail\nCalendar\nTo Do\nKanban Board\nTask\nEvent\nFiles\nWorkflow & Approvals\nReports",
+   "options": "Dashboard\nChat\nEmail\nCalendar\nTo Do\nFiles\nWorkflow & Approvals\nReports\nMasters\nInventory\nPurchasing\nSales\nFinance & Accounting",
    "reqd": 1
   },
   {

@@ -12,9 +12,42 @@ from netryx.tenant_api.guards import (
 	MODULE_ACCESS_DOCTYPE,
 	get_entitlement_snapshot,
 	get_storage_usage_gb,
+	get_user_assigned_modules,
 	list_tenant_user_names,
+	require_module_access,
 	require_tenant_admin,
 )
+
+
+from netryx.tenant_api.workspace import get_dashboard_events_summary, get_dashboard_todos_summary
+
+
+def _safe_dashboard_todos(ctx: dict) -> dict:
+	try:
+		return get_dashboard_todos_summary(ctx)
+	except Exception:
+		return {
+			"available": False,
+			"can_open_todo": False,
+			"open_tasks": [],
+			"due_today_tasks": [],
+			"overdue_tasks": [],
+			"recent_assigned_tasks": [],
+		}
+
+
+def _safe_dashboard_events(ctx: dict) -> dict:
+	try:
+		return get_dashboard_events_summary(ctx)
+	except Exception:
+		return {
+			"available": False,
+			"can_open_calendar": False,
+			"today_events": [],
+			"upcoming_events": [],
+			"pending_invitations": [],
+			"recent_events": [],
+		}
 
 
 def _safe_recent_activity(tenant_users: list[str]) -> list[dict]:
@@ -113,16 +146,24 @@ def _safe_notifications(user: str, user_used: int, user_limit: int, storage_gb: 
 		rows = frappe.get_all(
 			"Notification Log",
 			filters={"for_user": user},
-			fields=["name", "title", "type", "read", "creation", "document_type", "document_name"],
+			fields=["name", "title", "subject", "type", "read", "creation", "document_type", "document_name"],
 			order_by="creation desc",
 			limit_page_length=6,
 		)
 		for row in rows:
+			link = (
+				f"calendar/{row.document_name}" if row.document_type == "Event" and row.document_name
+				else f"chat/{row.document_name}" if row.document_type == "ChatRoom" and row.document_name
+				else f"email/{row.document_name}" if row.document_type == "Communication" and row.document_name
+				else f"todo/{row.document_name}" if row.document_type == "ToDo" and row.document_name
+				else ("todo" if row.document_type == "ToDo" else "")
+			)
 			notifications.append({
 				"id": row.name,
-				"title": row.title or "Notification",
+				"title": row.title or row.subject or "Notification",
 				"type": row.type or "Info",
 				"read": bool(row.read),
+				"link": link,
 				"timestamp": str(row.creation),
 			})
 
@@ -168,7 +209,80 @@ def _safe_notifications(user: str, user_used: int, user_limit: int, storage_gb: 
 @frappe.whitelist(methods=["GET"])
 def get_dashboard_overview() -> dict:
 	"""Return live Tenant Dashboard KPIs, subscription usage, activity, and notifications."""
-	ctx = require_tenant_admin()
+	try:
+		ctx = require_tenant_admin()
+	except frappe.PermissionError:
+		ctx = require_module_access("Dashboard")
+
+	is_staff = isinstance(ctx, dict) and ctx.get("role_mode") == "staff"
+	if is_staff:
+		user = ctx["user"]
+		assigned_modules = get_user_assigned_modules(user, ctx=ctx)
+		pending_todos = (
+			frappe.db.count("ToDo", {"status": "Open", "allocated_to": user})
+			if frappe.db.table_exists("ToDo")
+			else 0
+		)
+		pending_tasks = (
+			frappe.db.count("Netryx Approval Task", {"status": "Open", "assigned_to": user})
+			if frappe.db.table_exists("Netryx Approval Task")
+			else 0
+		)
+		my_files = (
+			frappe.db.count("File", {"is_folder": 0, "owner": user})
+			if frappe.db.table_exists("File")
+			else 0
+		)
+		unread_notifications = (
+			frappe.db.count("Notification Log", {"for_user": user, "read": 0})
+			if frappe.db.table_exists("Notification Log")
+			else 0
+		)
+		branding = get_branding_snapshot()
+		events_summary = _safe_dashboard_events(ctx)
+		staff_notifs = []
+		if frappe.db.table_exists("Notification Log"):
+			for row in frappe.get_all(
+				"Notification Log",
+				filters={"for_user": user},
+				fields=["name", "title", "subject", "type", "read", "creation", "document_type", "document_name"],
+				order_by="creation desc",
+				limit_page_length=6,
+			):
+				link = (
+					f"calendar/{row.document_name}" if row.document_type == "Event" and row.document_name
+					else f"chat/{row.document_name}" if row.document_type == "ChatRoom" and row.document_name
+					else f"email/{row.document_name}" if row.document_type == "Communication" and row.document_name
+					else f"todo/{row.document_name}" if row.document_type == "ToDo" and row.document_name
+					else ("todo" if row.document_type == "ToDo" else "")
+				)
+				staff_notifs.append({
+					"id": row.name,
+					"title": row.title or row.subject or "Notification",
+					"type": row.type or "Info",
+					"read": bool(row.read),
+					"link": link,
+					"timestamp": str(row.creation),
+				})
+		return {
+			"staff_mode": True,
+			"branding": branding,
+			"kpis": {
+				"pending_todos": pending_todos,
+				"pending_approvals": pending_tasks,
+				"my_files": my_files,
+				"assigned_modules_count": len(assigned_modules),
+				"unread_notifications": unread_notifications,
+				"upcoming_events_count": len(events_summary.get("today_events") or []) + len(events_summary.get("upcoming_events") or []),
+			},
+			"assigned_modules": assigned_modules,
+			"events": events_summary,
+			"tasks": _safe_dashboard_todos(ctx),
+			"notifications": staff_notifs,
+			"recent_activity": [],
+			"subscription": {},
+			"usage_stats": {"module_adoption": []},
+		}
 
 	all_tenant_users = list_tenant_user_names(enabled_only=False)
 	active_tenant_users = list_tenant_user_names(enabled_only=True)
@@ -181,16 +295,27 @@ def get_dashboard_overview() -> dict:
 	user_limit = entitlement["user_limit"]
 	storage_limit_gb = entitlement["storage_limit_gb"]
 
-	netryx_pending = (
-		frappe.db.count("Netryx Approval Request", {"status": "Pending"})
-		if frappe.db.table_exists("Netryx Approval Request")
-		else 0
-	)
-	legacy_pending = (
-		frappe.db.count("Workflow Action", {"status": "Open"})
-		if frappe.db.table_exists("Workflow Action")
-		else 0
-	)
+	is_super = isinstance(ctx, dict) and ctx.get("role_mode") == "super"
+
+	netryx_pending = 0
+	if frappe.db.table_exists("Netryx Approval Request"):
+		if is_super:
+			netryx_pending = frappe.db.count("Netryx Approval Request", {"status": "Pending"})
+		elif all_tenant_users:
+			netryx_pending = frappe.db.count(
+				"Netryx Approval Request",
+				{"status": "Pending", "requested_by": ["in", all_tenant_users]},
+			)
+
+	legacy_pending = 0
+	if frappe.db.table_exists("Workflow Action"):
+		if is_super:
+			legacy_pending = frappe.db.count("Workflow Action", {"status": "Open"})
+		elif all_tenant_users:
+			legacy_pending = frappe.db.count(
+				"Workflow Action",
+				{"status": "Open", "user": ["in", all_tenant_users]},
+			)
 	pending_approvals = netryx_pending + legacy_pending
 
 	netryx_active_wf = (
@@ -205,16 +330,18 @@ def get_dashboard_overview() -> dict:
 	)
 	active_workflows = netryx_active_wf + legacy_active_wf
 
-	overdue_approvals = (
-		frappe.db.count("Netryx Approval Task", {"status": "Open", "due_on": ["<", now_datetime()]})
-		if frappe.db.table_exists("Netryx Approval Task")
-		else 0
-	)
-	# Netryx workflow engine (Workflow Management Center) approvals and definitions.
-	if frappe.db.table_exists("Netryx Approval Request"):
-		pending_approvals += frappe.db.count("Netryx Approval Request", {"status": "Pending"})
-	if frappe.db.table_exists("Netryx Workflow Definition"):
-		active_workflows += frappe.db.count("Netryx Workflow Definition", {"status": "Active"})
+	overdue_approvals = 0
+	if frappe.db.table_exists("Netryx Approval Task"):
+		if is_super:
+			overdue_approvals = frappe.db.count(
+				"Netryx Approval Task",
+				{"status": "Open", "due_on": ["<", now_datetime()]},
+			)
+		elif all_tenant_users:
+			overdue_approvals = frappe.db.count(
+				"Netryx Approval Task",
+				{"status": "Open", "due_on": ["<", now_datetime()], "assigned_to": ["in", all_tenant_users]},
+			)
 	employee_module_installed = bool(frappe.db.exists("DocType", "Employee"))
 	total_employees = (
 		frappe.db.count("Employee", {"status": "Active"})
@@ -281,6 +408,8 @@ def get_dashboard_overview() -> dict:
 			"active_ratio_pct": round((active_users / total_users) * 100) if total_users else 0,
 		},
 		"recent_activity": _safe_recent_activity(all_tenant_users),
+		"events": _safe_dashboard_events(ctx),
+		"tasks": _safe_dashboard_todos(ctx),
 		"notifications": _safe_notifications(
 			ctx["user"],
 			active_users,

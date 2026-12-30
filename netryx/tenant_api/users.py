@@ -17,13 +17,61 @@ from netryx.tenant_api.guards import (
 	assert_not_last_active_tenant_admin,
 	get_assignable_tenant_roles,
 	get_entitlement_snapshot,
+	get_password_change_required_map,
 	list_tenant_user_names,
 	read_locked_user_role_snapshot,
 	refresh_user_management_snapshot,
 	require_active_entitlement,
 	require_tenant_admin,
+	set_password_change_required,
 	validate_assignable_roles,
 )
+
+MAX_PASSWORD_LEN = 512
+
+
+def _validate_password_value(
+	password: object,
+	*,
+	confirm_password: object = None,
+	require_confirm: bool = False,
+	label: str = "Password",
+	check_strength: bool = False,
+	user_data: tuple | None = None,
+) -> str:
+	"""Validate password presence, length, confirmation, and strength without logging secrets."""
+	if not isinstance(password, str) or not password:
+		frappe.throw(_("{0} is required.").format(label), frappe.ValidationError)
+	if len(password) > MAX_PASSWORD_LEN:
+		frappe.throw(_("{0} exceeds the maximum allowed length.").format(label), frappe.ValidationError)
+	if len(password) < 8:
+		frappe.throw(_("{0} must be at least 8 characters long.").format(label), frappe.ValidationError)
+	if require_confirm or confirm_password is not None:
+		if not isinstance(confirm_password, str) or password != confirm_password:
+			frappe.throw(_("{0} and confirmation do not match.").format(label), frappe.ValidationError)
+	if check_strength:
+		has_upper = any(ch.isupper() for ch in password)
+		has_lower = any(ch.islower() for ch in password)
+		has_digit = any(ch.isdigit() for ch in password)
+		if not (has_upper and has_lower and has_digit):
+			frappe.throw(
+				_("{0} must contain at least one uppercase letter, one lowercase letter, and one number.").format(label),
+				frappe.ValidationError,
+			)
+		if getattr(frappe, "db", None) is not None and callable(getattr(frappe, "get_system_settings", None)):
+			try:
+				if frappe.get_system_settings("enable_password_policy"):
+					from frappe.core.doctype.user.user import handle_password_test_fail, test_password_strength
+
+					result = test_password_strength(password, user_data=user_data)
+					feedback = (result or {}).get("feedback")
+					if feedback and not feedback.get("password_policy_validation_passed", False):
+						handle_password_test_fail(feedback)
+			except frappe.ValidationError:
+				raise
+			except Exception:
+				pass
+	return password
 
 ALLOWED_USER_PERMISSION_DOCTYPES = (
 	"Company",
@@ -37,13 +85,34 @@ ALLOWED_USER_PERMISSION_DOCTYPES = (
 )
 
 
+def _validate_requested_modules(modules: list[str] | None, allowed_modules: list[str]) -> list[str]:
+	"""Normalize module names and reject values outside the site's current entitlement."""
+	if modules is None:
+		return []
+	if not isinstance(modules, (list, tuple)):
+		frappe.throw(_("Module access must be supplied as a list."), frappe.ValidationError)
+
+	allowed_set = set(allowed_modules)
+	chosen = set()
+	for value in modules:
+		if not isinstance(value, str) or not value.strip():
+			frappe.throw(_("Module names must be non-empty text values."), frappe.ValidationError)
+		module = value.strip()
+		if module not in allowed_set:
+			frappe.throw(_("The module '{0}' is not included in this tenant's entitlement.").format(module), frappe.PermissionError)
+		chosen.add(module)
+	return sorted(chosen)
+
+
 def _sync_user_modules(user: str, modules: list[str] | None, allowed_modules: list[str]) -> list[str]:
 	"""Replace enabled Netryx User Module Access rows for a user within entitled modules."""
 	if not frappe.db.table_exists(MODULE_ACCESS_DOCTYPE):
-		return []
+		frappe.throw(
+			_("User module access is unavailable. Run the Netryx app migration before managing users."),
+			frappe.ValidationError,
+		)
 
-	allowed_set = set(allowed_modules)
-	chosen = sorted({m for m in (modules or []) if m in allowed_set})
+	chosen = _validate_requested_modules(modules, allowed_modules)
 
 	frappe.db.delete(MODULE_ACCESS_DOCTYPE, {"user": user})
 	for mod in chosen:
@@ -132,6 +201,30 @@ def _enforce_active_user_limit(
 	return resolved_entitlement
 
 
+def _escape_like(value: str) -> str:
+	return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _parse_list_int(value: object, default: int, label: str, minimum: int, maximum: int) -> int:
+	if value in (None, ""):
+		return default
+	if isinstance(value, (bool, float)):
+		frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	if isinstance(value, str):
+		stripped = value.strip()
+		if not stripped:
+			return default
+		try:
+			parsed = int(stripped)
+		except ValueError:
+			frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	elif isinstance(value, int):
+		parsed = value
+	else:
+		frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	return max(minimum, min(parsed, maximum))
+
+
 @frappe.whitelist(methods=["GET"])
 def list_users(
 	search: str | None = None,
@@ -143,8 +236,15 @@ def list_users(
 	"""List tenant-scoped users with search, status, and role filters."""
 	require_tenant_admin()
 
-	limit = max(1, min(int(limit or 50), 100))
-	offset = max(0, int(offset or 0))
+	limit = _parse_list_int(limit, 50, "Limit", 1, 100)
+	offset = _parse_list_int(offset, 0, "Offset", 0, 1_000_000)
+
+	if status is not None and not isinstance(status, str):
+		frappe.throw(_("Status filter must be plain text."), frappe.ValidationError)
+	if role is not None and not isinstance(role, str):
+		frappe.throw(_("Role filter must be plain text."), frappe.ValidationError)
+	if search is not None and not isinstance(search, str):
+		frappe.throw(_("Search filter must be plain text."), frappe.ValidationError)
 
 	tenant_users = list_tenant_user_names(enabled_only=False)
 	entitlement = get_entitlement_snapshot()
@@ -174,13 +274,48 @@ def list_users(
 	or_filters = []
 	clean_search = (search or "").strip()[:100]
 	if clean_search:
-		pat = f"%{clean_search}%"
+		pat = f"%{_escape_like(clean_search)}%"
 		or_filters = [
 			["User", "full_name", "like", pat],
 			["User", "email", "like", pat],
 			["User", "mobile_no", "like", pat],
 		]
 
+	role_filtered_users = tenant_users
+	if role:
+		if role not in assignable_roles:
+			role_filtered_users = []
+		else:
+			role_filtered_users = sorted(
+				set(tenant_users)
+				& set(
+					frappe.get_all(
+						"Has Role",
+						filters={"parenttype": "User", "parent": ["in", tenant_users], "role": role},
+						pluck="parent",
+					)
+				)
+			)
+
+	if not role_filtered_users:
+		return {
+			"users": [],
+			"total": 0,
+			"quota": {"active": len(list_tenant_user_names(enabled_only=True)), "limit": entitlement["user_limit"]},
+			"assignable_roles": assignable_roles,
+			"available_modules": entitlement["modules"],
+			"employee_module_installed": employee_module_installed,
+		}
+
+	filters["name"] = ["in", role_filtered_users]
+	total = len(
+		frappe.get_all(
+			"User",
+			filters=filters,
+			or_filters=or_filters,
+			pluck="name",
+		)
+	)
 	rows = frappe.get_all(
 		"User",
 		filters=filters,
@@ -198,19 +333,20 @@ def list_users(
 			"last_active",
 		],
 		order_by="creation desc",
+		limit_start=offset,
+		limit_page_length=limit,
 	)
 
 	names = [r.name for r in rows]
 	roles_map = _get_user_roles_map(names)
 	modules_map = _get_user_modules_map(names)
 	employee_map = _get_user_employee_map(names)
+	must_change_set = get_password_change_required_map(names)
 
-	filtered = []
+	users = []
 	for r in rows:
 		user_roles = roles_map.get(r.name, [])
-		if role and role not in user_roles:
-			continue
-		filtered.append({
+		users.append({
 			"name": r.name,
 			"email": r.email or r.name,
 			"first_name": r.first_name or "",
@@ -218,6 +354,7 @@ def list_users(
 			"full_name": r.full_name or r.email or r.name,
 			"phone": r.mobile_no or r.phone or "",
 			"enabled": int(r.enabled or 0),
+			"must_change_password": 1 if r.name in must_change_set else 0,
 			"role": user_roles[0] if user_roles else ROLE_TENANT_STAFF,
 			"roles": user_roles,
 			"modules": modules_map.get(r.name, []),
@@ -226,12 +363,10 @@ def list_users(
 			"last_active": str(r.last_active) if r.last_active else None,
 		})
 
-	total = len(filtered)
-	paged = filtered[offset : offset + limit]
 	active_count = len(list_tenant_user_names(enabled_only=True))
 
 	return {
-		"users": paged,
+		"users": users,
 		"total": total,
 		"quota": {
 			"active": active_count,
@@ -252,6 +387,7 @@ def create_user(
 	phone: str | None = None,
 	role: str = ROLE_TENANT_STAFF,
 	modules: list[str] | None = None,
+	must_change_password: int = 0,
 ) -> dict:
 	"""Create a new tenant user with role validation and active user limit enforcement."""
 	ctx = require_tenant_admin()
@@ -261,6 +397,7 @@ def create_user(
 	last_name = (last_name or "").strip()
 	email = (email or "").strip().lower()
 	phone = (phone or "").strip()
+	must_change_flag = 1 if int(must_change_password or 0) else 0
 
 	if not first_name:
 		frappe.throw(_("First name is required."))
@@ -319,11 +456,15 @@ def create_user(
 		user_doc.append("roles", {"role": assigned_role})
 		user_doc.insert(ignore_permissions=True)
 
+		if must_change_flag:
+			set_password_change_required(user_doc.name, True)
+
 		synced_modules = _sync_user_modules(user_doc.name, modules, entitlement["modules"])
 		record_admin_audit(
 			"Users",
 			"User Created",
-			f"Created user {user_doc.email} with role {assigned_role}",
+			f"Created user {user_doc.email} with role {assigned_role}"
+			+ (" (password change required on first login)" if must_change_flag else ""),
 			target=user_doc.name,
 		)
 		frappe.db.commit()
@@ -335,6 +476,77 @@ def create_user(
 			"role": assigned_role,
 			"modules": synced_modules,
 			"enabled": 1,
+			"must_change_password": must_change_flag,
+		}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_temporary_password(
+	user: str,
+	temporary_password: str,
+	confirm_password: str,
+) -> dict:
+	"""Set a temporary password for a tenant staff user and require change on next login."""
+	ctx = require_tenant_admin()
+	require_active_entitlement(ctx, action="set a temporary password")
+	target_user = (user or "").strip() if isinstance(user, str) else ""
+	if not target_user:
+		frappe.throw(_("User is required."), frappe.ValidationError)
+	if target_user == ctx["user"]:
+		frappe.throw(_("Use Change Password to update your own account password."), frappe.ValidationError)
+
+	clean_password = _validate_password_value(
+		temporary_password,
+		confirm_password=confirm_password,
+		require_confirm=True,
+		label="Temporary password",
+		check_strength=True,
+	)
+	assert_manageable_tenant_user(target_user)
+
+	with acquire_user_management_lock():
+		refresh_user_management_snapshot()
+		# Canonical lock order: tabRole -> tabUser -> tabHas Role -> entitlement rows.
+		snapshot = read_locked_user_role_snapshot()
+		assert_manageable_tenant_user_from_snapshot(target_user, snapshot)
+
+		target_roles = snapshot[1].get(target_user, set())
+		if ctx.get("role_mode") != "super" and target_roles.intersection(TENANT_ADMIN_ROLES):
+			frappe.throw(
+				_("Tenant Admin can only set temporary passwords for staff users."),
+				frappe.PermissionError,
+			)
+
+		entitlement = get_entitlement_snapshot(for_update=True)
+		require_active_entitlement(ctx, action="set a temporary password", entitlement=entitlement)
+
+		doc = frappe.get_doc("User", target_user, for_update=True)
+
+		from frappe.sessions import clear_sessions
+		from frappe.utils.password import update_password as _update_password_hash
+
+		_update_password_hash(user=doc.name, pwd=clean_password, logout_all_sessions=False)
+		clear_sessions(user=doc.name, keep_current=False, force=True)
+		frappe.db.set_value(
+			"User",
+			doc.name,
+			{"reset_password_key": "", "last_reset_password_key_generated_on": None},
+			update_modified=False,
+		)
+		set_password_change_required(doc.name, True)
+
+		record_admin_audit(
+			"Users",
+			"Temporary Password Set",
+			f"Temporary password configured for {doc.email or doc.name}; password change required on next login.",
+			target=doc.name,
+		)
+		frappe.db.commit()
+
+		return {
+			"name": doc.name,
+			"email": doc.email or doc.name,
+			"must_change_password": 1,
 		}
 
 

@@ -12,7 +12,7 @@ from netryx.tenant_api.guards import (
 	get_storage_usage_gb,
 	list_tenant_user_names,
 	require_active_entitlement,
-	require_tenant_admin,
+	require_tenant_member,
 )
 
 TENANT_ALERT_PREFS_KEY = "netryx_tenant_alert_prefs"
@@ -144,9 +144,10 @@ def _build_system_alerts(alert_prefs: dict) -> list[dict]:
 
 @frappe.whitelist(methods=["GET"])
 def get_notifications(unread_only: int = 0, limit: int = 30) -> dict:
-	"""List logged-in Tenant Admin notifications, alert rules, and Notification Settings."""
-	ctx = require_tenant_admin()
+	"""List logged-in tenant user's notifications, plus admin alert rules for Tenant Admin."""
+	ctx = require_tenant_member()
 	user = ctx["user"]
+	is_admin = ctx.get("role_mode") in ("admin", "super")
 	clean_limit = max(1, min(int(limit or 30), 100))
 
 	filters: dict = {"for_user": user}
@@ -175,29 +176,49 @@ def get_notifications(unread_only: int = 0, limit: int = 30) -> dict:
 			order_by="creation desc",
 			limit_page_length=clean_limit,
 		)
+		from_users = sorted({r.from_user for r in rows if r.from_user})
+		from_names = (
+			{
+				u.name: u.full_name or u.email or u.name
+				for u in frappe.get_all("User", filters={"name": ["in", from_users]}, fields=["name", "full_name", "email"])
+			}
+			if from_users
+			else {}
+		)
 		for r in rows:
 			subj = r.title or r.subject or "Notification"
 			link = ""
-			if "approval" in subj.lower() or "escalated" in subj.lower():
+			if r.document_type == "Event" and r.document_name:
+				link = f"calendar/{r.document_name}"
+			elif r.document_type == "ChatRoom" and r.document_name:
+				link = f"chat/{r.document_name}"
+			elif r.document_type == "Communication" and r.document_name:
+				link = f"email/{r.document_name}"
+			elif r.document_type == "ToDo":
+				link = f"todo/{r.document_name}" if r.document_name else "todo"
+			elif "approval" in subj.lower() or "escalated" in subj.lower():
 				link = "workflows/my-tasks"
+			from_user = r.from_user or "System"
 			items.append({
 				"name": r.name,
 				"title": subj,
-				"description": frappe.utils.strip_html_tags(r.description or "")[:240],
+				"description": frappe.utils.strip_html_tags(r.description or "")[:280],
 				"type": r.type or "Info",
 				"read": int(r.read or 0),
-				"from_user": r.from_user or "System",
+				"from_user": from_user,
+				"from_user_name": from_names.get(from_user, from_user),
 				"document_type": r.document_type or "",
 				"document_name": r.document_name or "",
 				"link": link,
 				"creation": str(r.creation),
 			})
 
-	tenant_alert_prefs = _load_tenant_alert_prefs()
+	tenant_alert_prefs = _load_tenant_alert_prefs() if is_admin else {}
 	return {
+		"is_admin": is_admin,
 		"notifications": items,
 		"unread_count": unread_count,
-		"system_alerts": _build_system_alerts(tenant_alert_prefs),
+		"system_alerts": _build_system_alerts(tenant_alert_prefs) if is_admin else [],
 		"user_settings": _get_user_notification_settings(user),
 		"tenant_alert_prefs": tenant_alert_prefs,
 	}
@@ -206,7 +227,7 @@ def get_notifications(unread_only: int = 0, limit: int = 30) -> dict:
 @frappe.whitelist(methods=["POST"])
 def mark_notification_read(name: str, read: int = 1) -> dict:
 	"""Mark a single Notification Log belonging to the current user as read/unread."""
-	ctx = require_tenant_admin()
+	ctx = require_tenant_member()
 	clean_name = (name or "").strip()
 	if not clean_name or not frappe.db.exists("Notification Log", clean_name):
 		frappe.throw(_("Notification not found."), frappe.DoesNotExistError)
@@ -224,7 +245,7 @@ def mark_notification_read(name: str, read: int = 1) -> dict:
 @frappe.whitelist(methods=["POST"])
 def mark_all_notifications_read() -> dict:
 	"""Mark all unread Notification Log entries for the current user as read."""
-	ctx = require_tenant_admin()
+	ctx = require_tenant_member()
 	if not frappe.db.table_exists("Notification Log"):
 		return {"updated": 0}
 
@@ -253,10 +274,11 @@ def save_notification_preferences(
 	notify_subscription_alerts: int = 1,
 	daily_digest_enabled: int = 1,
 ) -> dict:
-	"""Update current user's Notification Settings and tenant-wide alert thresholds."""
-	ctx = require_tenant_admin()
+	"""Update current user's Notification Settings (and tenant-wide thresholds for Tenant Admin)."""
+	ctx = require_tenant_member()
 	require_active_entitlement(ctx, action="update notification preferences")
 	user = ctx["user"]
+	is_admin = ctx.get("role_mode") in ("admin", "super")
 
 	if frappe.db.exists("DocType", "Notification Settings"):
 		if frappe.db.exists("Notification Settings", user):
@@ -276,20 +298,22 @@ def save_notification_preferences(
 		)
 		settings_doc.save(ignore_permissions=True)
 
-	clean_threshold = max(50, min(99, int(quota_warning_pct or 80)))
-	tenant_prefs = {
-		"quota_warning_pct": clean_threshold,
-		"notify_pending_approvals": bool(int(notify_pending_approvals)),
-		"notify_subscription_alerts": bool(int(notify_subscription_alerts)),
-		"daily_digest_enabled": bool(int(daily_digest_enabled)),
-	}
-	set_default(TENANT_ALERT_PREFS_KEY, json.dumps(tenant_prefs, sort_keys=True), parent="__default")
-	record_admin_audit(
-		"Notifications",
-		"Notification Preferences Saved",
-		f"Updated notification settings (quota threshold {clean_threshold}%)",
-		target=user,
-	)
+	tenant_prefs: dict = {}
+	if is_admin:
+		clean_threshold = max(50, min(99, int(quota_warning_pct or 80)))
+		tenant_prefs = {
+			"quota_warning_pct": clean_threshold,
+			"notify_pending_approvals": bool(int(notify_pending_approvals)),
+			"notify_subscription_alerts": bool(int(notify_subscription_alerts)),
+			"daily_digest_enabled": bool(int(daily_digest_enabled)),
+		}
+		set_default(TENANT_ALERT_PREFS_KEY, json.dumps(tenant_prefs, sort_keys=True), parent="__default")
+		record_admin_audit(
+			"Notifications",
+			"Notification Preferences Saved",
+			f"Updated notification settings (quota threshold {clean_threshold}%)",
+			target=user,
+		)
 	frappe.db.commit()
 
 	return {

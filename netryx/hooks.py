@@ -330,9 +330,9 @@ scheduler_events = {
 # Authentication and authorization
 # --------------------------------
 
-# auth_hooks = [
-# 	"netryx.auth.validate"
-# ]
+auth_hooks = [
+	"netryx.tenant_api.auth.enforce_password_change_gate",
+]
 
 # on_social_login = "netryx.auth.on_social_login"
 

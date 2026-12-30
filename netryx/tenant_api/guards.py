@@ -31,6 +31,13 @@ PROTECTED_USERS = frozenset({"Administrator", "Guest"})
 PROFILE_DOCTYPE = "Netryx Tenant Profile"
 ENTITLEMENT_DOCTYPE = "Netryx Tenant Entitlement"
 MODULE_ACCESS_DOCTYPE = "Netryx User Module Access"
+MUST_CHANGE_PASSWORD_KEY = "netryx_must_change_password"
+
+
+class PasswordChangeRequiredError(frappe.PermissionError):
+	"""Raised when a tenant user must replace a temporary password before proceeding."""
+
+	http_status_code = 403
 
 ALL_MODULES = (
 	"Dashboard",
@@ -38,12 +45,14 @@ ALL_MODULES = (
 	"Email",
 	"Calendar",
 	"To Do",
-	"Kanban Board",
-	"Task",
-	"Event",
 	"Files",
 	"Workflow & Approvals",
 	"Reports",
+	"Masters",
+	"Inventory",
+	"Purchasing",
+	"Sales",
+	"Finance & Accounting",
 )
 
 # Explicit baseline modules permitted when Netryx Tenant Entitlement exists with
@@ -55,7 +64,30 @@ DEFAULT_UNCONFIGURED_MODULES = (
 	"Files",
 	"Workflow & Approvals",
 	"Reports",
+	"Masters",
+	"Inventory",
+	"Purchasing",
+	"Sales",
+	"Finance & Accounting",
 )
+
+SALES_ROLE_NAMES = frozenset({"sales department", "sales manager", "sales user"})
+
+MODULE_TO_PAGE_ID: dict[str, str] = {
+	"Dashboard": "overview",
+	"Chat": "chat",
+	"Email": "email",
+	"To Do": "todo",
+	"Calendar": "calendar",
+	"Event": "calendar",
+	"Files": "files",
+	"Workflow & Approvals": "workflows",
+	"Reports": "reports",
+	"Masters": "masters",
+	"Inventory": "inventory",
+	"Purchasing": "orders",
+	"Sales": "sales",
+}
 
 ROLE_LABELS = {
 	"super": "Super admin",
@@ -135,12 +167,82 @@ def resolve_role_mode(user: str | None = None) -> str:
 	frappe.throw(_("You do not have permission to access Netryx."), frappe.PermissionError)
 
 
-def require_authenticated_tenant_user() -> dict:
+def is_password_change_required(user: str | None = None, *, for_update: bool = False) -> bool:
+	"""Return True when ``user`` has a pending mandatory first-login password change."""
+	if user is None:
+		try:
+			raw_user = getattr(getattr(frappe, "session", None), "user", None)
+		except RuntimeError:
+			return False
+	else:
+		raw_user = user
+	target = (raw_user or "").strip()
+	if not target or target in PROTECTED_USERS:
+		return False
+	db = getattr(frappe, "db", None)
+	if db is None or not callable(getattr(db, "sql", None)):
+		return False
+	lock_clause = " FOR UPDATE" if for_update else ""
+	rows = db.sql(
+		f"SELECT defvalue FROM `tabDefaultValue` WHERE parent = %s AND defkey = %s LIMIT 1{lock_clause}",
+		(target, MUST_CHANGE_PASSWORD_KEY),
+	)
+	if not rows or not isinstance(rows, (list, tuple)):
+		return False
+	first = rows[0]
+	val = first.get("defvalue") if isinstance(first, dict) else (first[0] if isinstance(first, (list, tuple)) and first else None)
+	return str(val or "").strip() == "1"
+
+
+def get_password_change_required_map(users: list[str]) -> set[str]:
+	"""Batch-fetch users currently flagged for mandatory first-login password change."""
+	clean_users = [u for u in (users or []) if u and u not in PROTECTED_USERS]
+	if not clean_users:
+		return set()
+	db = getattr(frappe, "db", None)
+	if db is None or not callable(getattr(db, "sql", None)):
+		return set()
+	placeholders = ", ".join(["%s"] * len(clean_users))
+	rows = db.sql(
+		f"SELECT parent FROM `tabDefaultValue` WHERE defkey = %s AND defvalue = '1' AND parent IN ({placeholders})",
+		tuple([MUST_CHANGE_PASSWORD_KEY, *clean_users]),
+	)
+	if not rows or not isinstance(rows, (list, tuple)):
+		return set()
+	result: set[str] = set()
+	for row in rows:
+		parent = row.get("parent") if isinstance(row, dict) else (row[0] if isinstance(row, (list, tuple)) and row else None)
+		if isinstance(parent, str) and parent:
+			result.add(parent)
+	return result
+
+
+def set_password_change_required(user: str, required: bool) -> None:
+	"""Persist or clear the mandatory password-change flag in internal DefaultValue storage."""
+	target = (user or "").strip()
+	if not target or target in PROTECTED_USERS:
+		return
+	from frappe import defaults as frappe_defaults
+
+	if required:
+		frappe_defaults.set_default(MUST_CHANGE_PASSWORD_KEY, "1", parent=target, parenttype="User")
+	else:
+		frappe_defaults.clear_default(key=MUST_CHANGE_PASSWORD_KEY, parent=target)
+
+
+def require_authenticated_tenant_user(*, allow_password_change_pending: bool = False) -> dict:
 	"""Validate the logged-in user and return authoritative user + role context."""
 	user = frappe.session.user
 	account = _get_active_user_doc(user)
 	role_mode = resolve_role_mode(user)
 	roles = sorted(r for r in frappe.get_roles(user) if r not in ("All", "Guest"))
+	must_change_password = role_mode != "super" and is_password_change_required(user)
+
+	if must_change_password and not allow_password_change_pending:
+		frappe.throw(
+			_("You must set a new password before accessing the workspace."),
+			PasswordChangeRequiredError,
+		)
 
 	return {
 		"user": user,
@@ -148,6 +250,7 @@ def require_authenticated_tenant_user() -> dict:
 		"role_mode": role_mode,
 		"role_label": ROLE_LABELS[role_mode],
 		"roles": roles,
+		"must_change_password": must_change_password,
 	}
 
 
@@ -173,6 +276,189 @@ def require_super_admin() -> dict:
 	if ctx["role_mode"] != "super":
 		frappe.throw(_("Super Admin access is required."), frappe.PermissionError)
 	return ctx
+
+
+def is_sales_role(roles: Iterable[str] | None) -> bool:
+	"""Return True when the user holds a Sales Department / Sales role."""
+	return any(str(r or "").strip().lower() in SALES_ROLE_NAMES for r in (roles or ()))
+
+
+def get_user_assigned_modules(
+	user: str | None = None,
+	*,
+	ctx: dict | None = None,
+	entitlement: dict | None = None,
+) -> list[str]:
+	"""Return effective entitled modules assigned to ``user`` from Netryx User Module Access."""
+	resolved_ctx = ctx if ctx is not None else require_authenticated_tenant_user()
+	target_user = user or resolved_ctx["user"]
+	ent = entitlement if entitlement is not None else get_entitlement_snapshot()
+	entitled_set = set(ent.get("modules") or [])
+
+	if target_user == resolved_ctx["user"] and resolved_ctx.get("role_mode") in ("admin", "super"):
+		return sorted(entitled_set)
+
+	assigned: set[str] = set()
+	if frappe.db.table_exists(MODULE_ACCESS_DOCTYPE):
+		rows = frappe.get_all(
+			MODULE_ACCESS_DOCTYPE,
+			filters={"user": target_user, "enabled": 1},
+			pluck="module",
+		)
+		assigned.update(str(m).strip() for m in rows if m and str(m).strip() in entitled_set)
+
+	roles = resolved_ctx.get("roles") if target_user == resolved_ctx["user"] else frappe.get_roles(target_user)
+	if is_sales_role(roles) and "Sales" in entitled_set:
+		assigned.add("Sales")
+
+	return sorted(assigned)
+
+
+def get_allowed_pages_for_user(assigned_modules: Iterable[str], role_mode: str) -> list[str] | None:
+	"""Map effective assigned modules to authorized frontend route IDs."""
+	if role_mode in ("admin", "super"):
+		return None
+	pages: list[str] = []
+	for mod in assigned_modules:
+		page_id = MODULE_TO_PAGE_ID.get(mod)
+		if page_id and page_id not in pages:
+			pages.append(page_id)
+	if "notifications" not in pages:
+		pages.append("notifications")
+	if "account" not in pages:
+		pages.append("account")
+	return pages
+
+
+def require_module_access(
+	modules: str | Iterable[str],
+	*,
+	ctx: dict | None = None,
+	allow_sales_role: bool = False,
+) -> dict:
+	"""Enforce that Staff callers hold at least one entitled module assignment (Admin/Super always pass)."""
+	resolved_ctx = ctx if ctx is not None else require_authenticated_tenant_user()
+	if resolved_ctx.get("role_mode") in ("admin", "super"):
+		return resolved_ctx
+
+	required = [modules] if isinstance(modules, str) else list(modules)
+	required_set = {m for m in required if m}
+	assigned = set(get_user_assigned_modules(resolved_ctx["user"], ctx=resolved_ctx))
+
+	if required_set.intersection(assigned):
+		return resolved_ctx
+	if allow_sales_role and is_sales_role(resolved_ctx.get("roles")):
+		ent = get_entitlement_snapshot()
+		if "Sales" in set(ent.get("modules") or []):
+			return resolved_ctx
+
+	label = " / ".join(sorted(required_set)) or "requested"
+	frappe.throw(
+		_("You do not have access to the '{0}' module.").format(label),
+		frappe.PermissionError,
+	)
+
+
+def get_effective_doctype_permissions(
+	doctype: str,
+	*,
+	user: str | None = None,
+	ctx: dict | None = None,
+) -> dict[str, int]:
+	"""Return effective permlevel-0 flags from live Frappe DocPerm / Custom DocPerm tables.
+
+	Admin and Super Admin always keep full permissions. Staff permissions are read
+	directly from MariaDB (Custom DocPerm overrides DocPerm when present for ``doctype``)
+	so Tenant Admin updates in Roles & Permissions take effect immediately.
+	"""
+	resolved_ctx = ctx if ctx is not None else require_authenticated_tenant_user()
+	if resolved_ctx.get("role_mode") in ("admin", "super"):
+		return {
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1,
+			"export": 1,
+			"print": 1,
+			"report": 1,
+			"if_owner": 0,
+		}
+
+	empty = {
+		"read": 0,
+		"write": 0,
+		"create": 0,
+		"delete": 0,
+		"export": 0,
+		"print": 0,
+		"report": 0,
+		"if_owner": 0,
+	}
+	target_user = user or resolved_ctx["user"]
+	raw_roles = (
+		resolved_ctx.get("roles")
+		if target_user == resolved_ctx["user"]
+		else frappe.get_roles(target_user)
+	)
+	roles = [r for r in (raw_roles or []) if r and r not in ("All", "Guest")]
+	if not roles or not doctype:
+		return empty
+
+	has_custom = (
+		frappe.db.table_exists("Custom DocPerm")
+		and bool(frappe.db.exists("Custom DocPerm", {"parent": doctype, "permlevel": 0}))
+	)
+	table = "Custom DocPerm" if has_custom else "DocPerm"
+	rows = frappe.get_all(
+		table,
+		filters={"parent": doctype, "permlevel": 0, "role": ["in", roles]},
+		fields=["read", "write", "create", "delete", "export", "print", "report", "if_owner"],
+	)
+	if not rows:
+		return empty
+
+	perms = dict(empty)
+	unrestricted_read = False
+	if_owner_read = False
+	for row in rows:
+		for key in ("read", "write", "create", "delete", "export", "print", "report"):
+			if int(row.get(key) or 0):
+				perms[key] = 1
+		if int(row.get("read") or 0):
+			if int(row.get("if_owner") or 0):
+				if_owner_read = True
+			else:
+				unrestricted_read = True
+	perms["if_owner"] = 1 if (if_owner_read and not unrestricted_read) else 0
+	return perms
+
+
+def require_doctype_permission(
+	doctype: str,
+	ptype: str,
+	*,
+	ctx: dict | None = None,
+	owner: str | None = None,
+) -> dict[str, int]:
+	"""Enforce a specific live DocPerm/Custom DocPerm flag (plus ``if_owner`` check)."""
+	resolved_ctx = ctx if ctx is not None else require_authenticated_tenant_user()
+	perms = get_effective_doctype_permissions(doctype, ctx=resolved_ctx)
+	if not perms.get(ptype):
+		frappe.throw(
+			_("You do not have '{0}' permission for {1}.").format(ptype, doctype),
+			frappe.PermissionError,
+		)
+	if (
+		resolved_ctx.get("role_mode") == "staff"
+		and perms.get("if_owner")
+		and owner is not None
+		and owner != resolved_ctx["user"]
+	):
+		frappe.throw(
+			_("You can only access {0} records you created.").format(doctype),
+			frappe.PermissionError,
+		)
+	return perms
 
 
 def is_protected_platform_user(user: str) -> bool:
