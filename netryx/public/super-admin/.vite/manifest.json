@@ -1,0 +1,11 @@
+{
+  "src/main.jsx": {
+    "file": "super-admin.js",
+    "name": "superAdmin",
+    "src": "src/main.jsx",
+    "isEntry": true,
+    "css": [
+      "super-admin.css"
+    ]
+  }
+}
