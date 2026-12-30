@@ -69,6 +69,18 @@ export function ApprovalDetail({ name, onClose, onChanged, notify }) {
             </div>
           ) : null}
 
+          {data.todo_detail ? (
+            <div className="nx-info-box" style={{ display: 'grid', gap: 6 }}>
+              <div><strong>Task Subject:</strong> {data.todo_detail.subject}</div>
+              <div><strong>Description:</strong> {data.todo_detail.description || '—'}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+                <span><strong>Creator:</strong> {data.todo_detail.owner_name || data.todo_detail.owner}</span>
+                <span><strong>Priority:</strong> {data.todo_detail.priority}</span>
+                <span><strong>Due Date:</strong> {data.todo_detail.due_date || '—'}</span>
+              </div>
+            </div>
+          ) : null}
+
           {req.my_task ? (
             <div className="nx-wf-action-bar">
               <div>

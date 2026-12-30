@@ -1,6 +1,7 @@
 const SUCCESS = ['active', 'approved', 'ok', 'enabled', 'completed', 'stage completed', 'change applied', 'document submitted', 'low']
 const WARNING = [
   'pending',
+  'pending approval',
   'open',
   'not configured',
   'warning',

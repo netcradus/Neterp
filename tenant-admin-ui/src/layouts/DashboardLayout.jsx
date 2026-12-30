@@ -3,8 +3,15 @@ import { Icon } from '../components/Icons'
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Dashboard', icon: 'overview', section: 'Workspace' },
+  { id: 'chat', label: 'Chat', icon: 'chat', section: 'Workspace' },
+  { id: 'email', label: 'Email', icon: 'mail', section: 'Workspace' },
+  { id: 'todo', label: 'To Do', icon: 'overview', section: 'Workspace' },
+  { id: 'calendar', label: 'Calendar', icon: 'calendar', section: 'Workspace' },
+  { id: 'files', label: 'Files', icon: 'reports', section: 'Workspace', staffOnly: true },
   { id: 'masters', label: 'Masters', icon: 'masters', section: 'ERP' },
   { id: 'inventory', label: 'Inventory & Stock', icon: 'inventory', section: 'ERP' },
+  { id: 'sales', label: 'Sales', icon: 'masters', section: 'ERP' },
+  { id: 'orders', label: 'Purchasing & Sales', icon: 'inventory', section: 'ERP' },
   { id: 'users', label: 'Users', icon: 'users', section: 'Workspace' },
   { id: 'roles', label: 'Roles & Permissions', icon: 'roles', section: 'Workspace' },
   { id: 'customization', label: 'Form Customization', icon: 'settings', section: 'Workspace' },
@@ -12,6 +19,7 @@ const NAV_ITEMS = [
   { id: 'workflows', label: 'Workflows', icon: 'workflows', section: 'Workspace' },
   { id: 'notifications', label: 'Notifications', icon: 'bell', section: 'Workspace' },
   { id: 'reports', label: 'Reports & Audit', icon: 'reports', section: 'Workspace' },
+  { id: 'account', label: 'My Account', icon: 'users', section: 'Workspace' },
   { id: 'subscription', label: 'Subscription', icon: 'subscription', section: 'Organization' },
   { id: 'settings', label: 'Tenant Settings', icon: 'settings', section: 'Organization' },
   { id: 'branding', label: 'Branding', icon: 'branding', section: 'Organization' },
@@ -28,6 +36,7 @@ export function DashboardLayout({
   children,
   allowedPages = null,
   panelLabel = 'Tenant Admin',
+  badges = {},
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -43,8 +52,10 @@ export function DashboardLayout({
     .map((p) => p.charAt(0).toUpperCase())
     .join('')
 
+  const isStaffView = Boolean(allowedPages)
   const filteredNav = NAV_ITEMS.filter(
     (item) =>
+      (!item.staffOnly || isStaffView) &&
       (!allowedPages || allowedPages.has(item.id)) &&
       item.label.toLowerCase().includes(navSearch.trim().toLowerCase()),
   )
@@ -102,6 +113,11 @@ export function DashboardLayout({
                       <Icon name={item.icon} size={18} />
                     </span>
                     <span className="nx-nav-text">{item.label}</span>
+                    {badges?.[item.id] > 0 ? (
+                      <span className="nx-nav-badge" style={{ marginLeft: 'auto' }}>
+                        {badges[item.id] > 99 ? '99+' : badges[item.id]}
+                      </span>
+                    ) : null}
                   </button>
                 ))}
               </div>
@@ -190,13 +206,19 @@ export function DashboardLayout({
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
             </button>
 
-            <div className="nx-user-chip">
+            <button
+              type="button"
+              className="nx-user-chip"
+              onClick={() => handleSelect('account')}
+              title="Open My Account & Password settings"
+              style={{ background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
+            >
               <span className="nx-avatar">{initials || 'TA'}</span>
               <div className="nx-user-meta">
                 <strong>{userName}</strong>
                 <small>{roleLabel}</small>
               </div>
-            </div>
+            </button>
 
             <button
               type="button"

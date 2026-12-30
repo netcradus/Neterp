@@ -94,6 +94,14 @@ export function AppsPage({ notify, onNavigate }) {
   }
 
   const openAppTarget = (app) => {
+    if (app.name === 'Chat') {
+      onNavigate('chat')
+      return
+    }
+    if (app.name === 'Email') {
+      onNavigate('email')
+      return
+    }
     if (app.route && app.route.startsWith('/tenant#')) {
       const target = app.route.replace('/tenant#', '')
       if (target === 'approvals') {

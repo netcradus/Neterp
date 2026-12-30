@@ -1103,3 +1103,357 @@ p {
     grid-template-columns: 1fr;
   }
 }
+
+/* Calendar & Event Management */
+.nx-cal-grid-wrap {
+  border: 1px solid var(--nx-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.nx-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--nx-surface-alt, var(--nx-surface));
+  border-bottom: 1px solid var(--nx-border);
+}
+
+.nx-cal-weekday {
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nx-muted);
+  text-transform: uppercase;
+}
+
+.nx-cal-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.nx-cal-cell {
+  min-height: 108px;
+  padding: 6px;
+  border-right: 1px solid var(--nx-border);
+  border-bottom: 1px solid var(--nx-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nx-cal-cell:nth-child(7n) {
+  border-right: 0;
+}
+
+.nx-cal-cell.is-other {
+  opacity: 0.45;
+}
+
+.nx-cal-cell.is-today {
+  box-shadow: inset 0 0 0 2px var(--nx-primary, #4f46e5);
+}
+
+.nx-cal-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nx-cal-daynum {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nx-cal-add-mini {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--nx-muted);
+  cursor: pointer;
+  line-height: 1;
+  font-size: 14px;
+}
+
+.nx-cal-add-mini:hover {
+  border-color: var(--nx-border);
+  color: var(--nx-text);
+}
+
+.nx-cal-pills {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nx-cal-pill {
+  border: 0;
+  border-radius: 5px;
+  padding: 3px 6px;
+  text-align: left;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(79, 70, 229, 0.14);
+  color: var(--nx-text);
+}
+
+.nx-cal-pill:hover {
+  filter: brightness(0.95);
+}
+
+.nx-cal-pill.is-private {
+  background: rgba(14, 165, 233, 0.16);
+}
+
+.nx-cal-pill.is-cancelled {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.nx-cal-pill-block {
+  white-space: normal;
+  padding: 6px 8px;
+}
+
+.nx-cal-pill-time {
+  font-weight: 600;
+  font-size: 10.5px;
+}
+
+.nx-cal-more {
+  border: 0;
+  background: transparent;
+  color: var(--nx-primary, #4f46e5);
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+  padding: 1px 4px;
+}
+
+.nx-cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nx-cal-week-col {
+  border: 1px solid var(--nx-border);
+  border-radius: 8px;
+  padding: 8px;
+  min-height: 220px;
+}
+
+.nx-cal-week-col.is-today {
+  border-color: var(--nx-primary, #4f46e5);
+}
+
+.nx-cal-week-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--nx-border);
+  font-size: 13px;
+}
+
+.nx-cal-day-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nx-cal-day-card {
+  border: 1px solid var(--nx-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+
+.nx-cal-day-card:hover {
+  border-color: var(--nx-primary, #4f46e5);
+}
+
+.nx-cal-participants {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+  border: 1px solid var(--nx-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+@media (max-width: 960px) {
+  .nx-cal-week {
+    grid-template-columns: 1fr;
+  }
+  .nx-cal-cell {
+    min-height: 82px;
+  }
+}
+
+.nx-event-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.nx-event-mini-card {
+  border: 1px solid var(--nx-border);
+  background: var(--nx-surface);
+  color: var(--nx-text);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nx-event-mini-card:hover:not(:disabled) {
+  border-color: var(--nx-primary, #4f46e5);
+}
+
+.nx-event-mini-card:disabled {
+  cursor: default;
+}
+
+/* Chat & Email Split-Pane Workspace */
+.nx-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--nx-primary, #fd7004);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.nx-comm-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 14px;
+  min-height: 540px;
+}
+
+.nx-comm-sidebar {
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.nx-comm-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 540px;
+  max-height: 70vh;
+}
+
+.nx-comm-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--nx-muted);
+  margin: 6px 0;
+}
+
+.nx-comm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nx-comm-item {
+  border: 1px solid var(--nx-border);
+  background: var(--nx-surface);
+  color: var(--nx-text);
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nx-comm-item:hover:not(:disabled),
+.nx-comm-item.is-active {
+  border-color: var(--nx-primary, #fd7004);
+}
+
+.nx-comm-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--nx-border);
+}
+
+.nx-comm-messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 2px;
+}
+
+.nx-chat-bubble {
+  align-self: flex-start;
+  max-width: 78%;
+  border: 1px solid var(--nx-border);
+  border-radius: 10px;
+  padding: 8px 11px;
+  background: var(--nx-surface-alt, var(--nx-surface));
+  font-size: 13.5px;
+}
+
+.nx-chat-bubble.is-mine {
+  align-self: flex-end;
+  background: rgba(253, 112, 4, 0.12);
+  border-color: rgba(253, 112, 4, 0.35);
+}
+
+.nx-chat-bubble.is-highlighted {
+  box-shadow: 0 0 0 2px var(--nx-primary, #fd7004);
+}
+
+.nx-chat-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--nx-muted);
+  margin-bottom: 3px;
+}
+
+.nx-comm-composer {
+  border-top: 1px solid var(--nx-border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .nx-comm-layout {
+    grid-template-columns: 1fr;
+  }
+  .nx-comm-sidebar,
+  .nx-comm-main {
+    max-height: none;
+  }
+}

@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icons'
 import { Pagination } from '../../components/Pagination'
 import { StatusBadge } from '../../components/StatusBadge'
 import { useAsyncData } from '../../hooks/useAsyncData'
+import { apiGet, apiPost } from '../../services/api'
 import { ApprovalActions } from './ApprovalActions'
 import { formatAmount, formatDateTime, formatHours, workflowApi } from './workflowApi'
 
@@ -29,8 +30,33 @@ export function PendingApprovals({ notify, onOpenRequest, refreshKey, onChanged 
       workflowApi.pending({ search: debounced, priority, document_type: docType, page, page_length: PAGE_LENGTH }),
     [debounced, priority, docType, page, refreshKey],
   )
+  const todoPolicyQuery = useAsyncData(
+    () => apiGet('netryx.tenant_api.workspace.get_todo_approval_setting'),
+    [refreshKey],
+  )
   const rows = data?.rows || []
   const docTypes = [...new Set(rows.map((r) => r.reference_doctype))]
+  const [togglingPolicy, setTogglingPolicy] = useState(false)
+
+  const handleToggleTodoApproval = async (checked) => {
+    setTogglingPolicy(true)
+    try {
+      await apiPost('netryx.tenant_api.workspace.set_todo_approval_setting', {
+        require_approval: checked ? 1 : 0,
+      })
+      notify?.(
+        checked
+          ? 'Staff To Do approval enabled. New staff tasks now require approval.'
+          : 'Staff To Do approval disabled. New staff tasks activate immediately.',
+        'success',
+      )
+      todoPolicyQuery.reload()
+    } catch (err) {
+      notify?.(err?.message || 'Unable to update task approval setting.', 'error')
+    } finally {
+      setTogglingPolicy(false)
+    }
+  }
 
   const done = () => {
     reload()
@@ -50,6 +76,38 @@ export function PendingApprovals({ notify, onOpenRequest, refreshKey, onChanged 
         </div>
         <StatusBadge status={`${data?.total ?? 0} Pending`} />
       </div>
+
+      {data?.can_view_all ? (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            padding: '10px 14px',
+            marginBottom: 12,
+            borderRadius: 8,
+            border: '1px solid var(--nx-border, #e5e7eb)',
+          }}
+        >
+          <div>
+            <strong style={{ fontSize: 13 }}>Staff Task Approval Policy</strong>
+            <div className="nx-muted" style={{ fontSize: 12 }}>
+              When enabled, tasks created by Staff enter Pending Approval until approved by Tenant Admin.
+            </div>
+          </div>
+          <label className="nx-checkbox" style={{ margin: 0 }}>
+            <input
+              type="checkbox"
+              disabled={togglingPolicy || todoPolicyQuery.loading}
+              checked={Boolean(todoPolicyQuery.data?.require_approval)}
+              onChange={(e) => handleToggleTodoApproval(e.target.checked)}
+            />
+            <span>Require approval for Staff tasks</span>
+          </label>
+        </div>
+      ) : null}
 
       <div className="nx-toolbar">
         <div className="nx-search-box nx-flex-1">

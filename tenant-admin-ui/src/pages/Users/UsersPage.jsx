@@ -15,9 +15,28 @@ const INITIAL_FORM = {
   last_name: '',
   email: '',
   password: '',
+  must_change_password: true,
   phone: '',
   role: 'Netryx Tenant Staff',
   modules: ['Dashboard'],
+}
+
+const TENANT_ADMIN_ROLE_NAMES = new Set(['Netryx Tenant Admin', 'Tenant Admin'])
+
+function isTenantAdminUser(u) {
+  if (!u) return false
+  if (TENANT_ADMIN_ROLE_NAMES.has(u.role)) return true
+  return Array.isArray(u.roles) && u.roles.some((r) => TENANT_ADMIN_ROLE_NAMES.has(r))
+}
+
+function checkTempPasswordRules(password, confirmPassword) {
+  return {
+    minLength: password.length >= 8,
+    upper: /[A-Z]/.test(password),
+    lower: /[a-z]/.test(password),
+    digit: /\d/.test(password),
+    match: Boolean(password) && password === confirmPassword,
+  }
 }
 
 export function UsersPage({ notify, currentUser }) {
@@ -37,6 +56,19 @@ export function UsersPage({ notify, currentUser }) {
   const [permAllow, setPermAllow] = useState('')
   const [permValue, setPermValue] = useState('')
   const [permLoading, setPermLoading] = useState(false)
+  const [tempPwUser, setTempPwUser] = useState(null)
+  const [tempPassword, setTempPassword] = useState('')
+  const [tempPasswordConfirm, setTempPasswordConfirm] = useState('')
+  const [showTempPassword, setShowTempPassword] = useState(false)
+  const [tempPwError, setTempPwError] = useState('')
+  const [tempPwSaving, setTempPwSaving] = useState(false)
+  const [inlinePwOpen, setInlinePwOpen] = useState(false)
+  const [inlinePw, setInlinePw] = useState('')
+  const [inlinePwConfirm, setInlinePwConfirm] = useState('')
+  const [inlineShowPw, setInlineShowPw] = useState(false)
+  const [inlinePwError, setInlinePwError] = useState('')
+  const [inlinePwSuccess, setInlinePwSuccess] = useState('')
+  const [inlinePwSaving, setInlinePwSaving] = useState(false)
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -60,10 +92,12 @@ export function UsersPage({ notify, currentUser }) {
 
   const users = data?.users || []
   const quota = data?.quota || { active: 0, limit: 0 }
-  const assignableRoles = data?.assignable_roles || ['Netryx Tenant Admin', 'Netryx Tenant Staff']
-  const availableModules = data?.available_modules || ['Dashboard']
+  const assignableRoles = Array.isArray(data?.assignable_roles) ? data.assignable_roles : []
+  const availableModules = Array.isArray(data?.available_modules) ? data.available_modules : []
+  const canCreateUser = !loading && !error && Boolean(data) && assignableRoles.length > 0
 
   const openCreateModal = () => {
+    if (!canCreateUser) return
     setEditingUser(null)
     setForm({
       ...INITIAL_FORM,
@@ -80,11 +114,120 @@ export function UsersPage({ notify, currentUser }) {
       last_name: u.last_name || '',
       email: u.email || '',
       password: '',
+      must_change_password: false,
       phone: u.phone || '',
       role: u.role || 'Netryx Tenant Staff',
       modules: Array.isArray(u.modules) ? u.modules : [],
     })
+    setInlinePwOpen(false)
+    setInlinePw('')
+    setInlinePwConfirm('')
+    setInlineShowPw(false)
+    setInlinePwError('')
+    setInlinePwSuccess('')
     setModalOpen(true)
+  }
+
+  const closeEditModal = () => {
+    setModalOpen(false)
+    setInlinePwOpen(false)
+    setInlinePw('')
+    setInlinePwConfirm('')
+    setInlineShowPw(false)
+    setInlinePwError('')
+    setInlinePwSuccess('')
+  }
+
+  const inlinePwRules = checkTempPasswordRules(inlinePw, inlinePwConfirm)
+  const inlinePwValid =
+    inlinePwRules.minLength &&
+    inlinePwRules.upper &&
+    inlinePwRules.lower &&
+    inlinePwRules.digit &&
+    inlinePwRules.match
+
+  const canManageEditUserPassword =
+    Boolean(editingUser) &&
+    editingUser.name !== currentUser &&
+    !isTenantAdminUser(editingUser)
+
+  const handleSetInlineTempPassword = async () => {
+    if (!editingUser || !canManageEditUserPassword) return
+    setInlinePwError('')
+    setInlinePwSuccess('')
+    if (!inlinePwValid) {
+      setInlinePwError('Please meet all password requirements and confirm both passwords match.')
+      return
+    }
+    setInlinePwSaving(true)
+    try {
+      await apiPost('netryx.tenant_api.users.set_temporary_password', {
+        user: editingUser.name,
+        temporary_password: inlinePw,
+        confirm_password: inlinePwConfirm,
+      })
+      setInlinePw('')
+      setInlinePwConfirm('')
+      setInlineShowPw(false)
+      setEditingUser((prev) => (prev ? { ...prev, must_change_password: 1 } : prev))
+      setInlinePwSuccess('Temporary password set. Password Reset Required on next login.')
+      notify(`Temporary password set for ${editingUser.full_name || editingUser.email}.`, 'success')
+      reload()
+    } catch (err) {
+      setInlinePwError(err?.message || 'Unable to set temporary password.')
+    } finally {
+      setInlinePwSaving(false)
+    }
+  }
+
+  const openTempPasswordModal = (u) => {
+    setTempPwUser(u)
+    setTempPassword('')
+    setTempPasswordConfirm('')
+    setShowTempPassword(false)
+    setTempPwError('')
+  }
+
+  const closeTempPasswordModal = () => {
+    setTempPwUser(null)
+    setTempPassword('')
+    setTempPasswordConfirm('')
+    setShowTempPassword(false)
+    setTempPwError('')
+  }
+
+  const tempPwRules = checkTempPasswordRules(tempPassword, tempPasswordConfirm)
+  const tempPwValid =
+    tempPwRules.minLength &&
+    tempPwRules.upper &&
+    tempPwRules.lower &&
+    tempPwRules.digit &&
+    tempPwRules.match
+
+  const handleSetTempPassword = async (e) => {
+    e.preventDefault()
+    if (!tempPwUser) return
+    setTempPwError('')
+    if (!tempPwValid) {
+      setTempPwError('Please meet all password requirements and confirm both passwords match.')
+      return
+    }
+    setTempPwSaving(true)
+    try {
+      await apiPost('netryx.tenant_api.users.set_temporary_password', {
+        user: tempPwUser.name,
+        temporary_password: tempPassword,
+        confirm_password: tempPasswordConfirm,
+      })
+      const targetName = tempPwUser.full_name || tempPwUser.email
+      closeTempPasswordModal()
+      notify(`Temporary password set for ${targetName}. They must change it on next login.`, 'success')
+      reload()
+    } catch (err) {
+      setTempPwError(err?.message || 'Unable to set temporary password.')
+    } finally {
+      setTempPwSaving(false)
+    }
   }
 
   const openScopeModal = async (u) => {
@@ -161,6 +304,7 @@ export function UsersPage({ notify, currentUser }) {
           last_name: form.last_name,
           email: form.email,
           password: form.password,
+          must_change_password: form.must_change_password ? 1 : 0,
           phone: form.phone,
           role: form.role,
           modules: form.modules,
@@ -179,12 +323,17 @@ export function UsersPage({ notify, currentUser }) {
   const handleToggleStatus = async () => {
     if (!statusConfirmUser) return
     const nextStatus = statusConfirmUser.enabled ? 0 : 1
-    await apiPost('netryx.tenant_api.users.set_user_status', {
-      user: statusConfirmUser.name,
-      enabled: nextStatus,
-    })
-    notify(`${statusConfirmUser.full_name} ${nextStatus ? 'activated' : 'deactivated'}.`, 'success')
-    reload()
+    try {
+      await apiPost('netryx.tenant_api.users.set_user_status', {
+        user: statusConfirmUser.name,
+        enabled: nextStatus,
+      })
+      notify(`${statusConfirmUser.full_name} ${nextStatus ? 'activated' : 'deactivated'}.`, 'success')
+      setStatusConfirmUser(null)
+      reload()
+    } catch (err) {
+      notify(err.message || 'Unable to update user status.', 'error')
+    }
   }
 
   const atLimit = quota.limit > 0 && quota.active >= quota.limit
@@ -205,8 +354,8 @@ export function UsersPage({ notify, currentUser }) {
           type="button"
           className="nx-btn nx-btn-primary"
           onClick={openCreateModal}
-          disabled={atLimit}
-          title={atLimit ? 'User limit reached for your plan' : 'Add tenant user'}
+          disabled={atLimit || !canCreateUser}
+          title={atLimit ? 'User limit reached for your plan' : !canCreateUser ? 'User management data is unavailable' : 'Add tenant user'}
         >
           <Icon name="plus" size={16} />
           Add User
@@ -271,7 +420,7 @@ export function UsersPage({ notify, currentUser }) {
             title="No users found"
             description="Try adjusting your search or filters, or add a new tenant user."
             action={
-              <button type="button" className="nx-btn nx-btn-primary" onClick={openCreateModal}>
+              <button type="button" className="nx-btn nx-btn-primary" onClick={openCreateModal} disabled={!canCreateUser}>
                 Add User
               </button>
             }
@@ -312,6 +461,11 @@ export function UsersPage({ notify, currentUser }) {
                       </td>
                       <td>
                         <StatusBadge status={u.enabled ? 'Active' : 'Inactive'} />
+                        {u.must_change_password ? (
+                          <div style={{ marginTop: 4 }}>
+                            <span className="nx-badge nx-badge-warning">Password Reset Required</span>
+                          </div>
+                        ) : null}
                       </td>
                       <td className="nx-align-right">
                         <div className="nx-row-actions">
@@ -322,6 +476,15 @@ export function UsersPage({ notify, currentUser }) {
                           >
                             Edit
                           </button>
+                          {!isSelf && !isTenantAdminUser(u) ? (
+                            <button
+                              type="button"
+                              className="nx-btn nx-btn-sm"
+                              onClick={() => openTempPasswordModal(u)}
+                            >
+                              Set Temporary Password
+                            </button>
+                          ) : null}
                           <button
                             type="button"
                             className="nx-btn nx-btn-sm"
@@ -368,7 +531,7 @@ export function UsersPage({ notify, currentUser }) {
 
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeEditModal}
         title={editingUser ? `Edit ${editingUser.full_name}` : 'Add Tenant User'}
         subtitle={
           editingUser
@@ -415,16 +578,26 @@ export function UsersPage({ notify, currentUser }) {
               />
             </label>
             {!editingUser ? (
-              <label className="nx-field">
-                <span>Temporary Password * (min 8 chars)</span>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                />
-              </label>
+              <>
+                <label className="nx-field">
+                  <span>Temporary Password * (min 8 chars)</span>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  />
+                </label>
+                <label className="nx-checkbox" style={{ alignSelf: 'end', paddingBottom: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.must_change_password)}
+                    onChange={(e) => setForm({ ...form, must_change_password: e.target.checked })}
+                  />
+                  <span>Require password change on first login</span>
+                </label>
+              </>
             ) : null}
             <label className="nx-field">
               <span>Tenant Role *</span>
@@ -457,12 +630,220 @@ export function UsersPage({ notify, currentUser }) {
             </div>
           </div>
 
+          {canManageEditUserPassword ? (
+            <div
+              style={{
+                border: '1px solid var(--nx-border, #e5e7eb)',
+                borderRadius: 10,
+                padding: 14,
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <strong>Password Management</strong>
+                  {editingUser?.must_change_password ? (
+                    <span className="nx-badge nx-badge-warning">Password Reset Required</span>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className="nx-btn nx-btn-sm"
+                  onClick={() => {
+                    setInlinePwOpen((open) => !open)
+                    setInlinePwError('')
+                    setInlinePwSuccess('')
+                  }}
+                >
+                  {inlinePwOpen ? 'Hide Password Form' : 'Set Temporary Password'}
+                </button>
+              </div>
+              <p className="nx-muted" style={{ margin: 0, fontSize: 12.5 }}>
+                Assign a temporary password to require this staff user to create a new permanent password on their next login.
+              </p>
+
+              {inlinePwError ? <div className="nx-error-banner">{inlinePwError}</div> : null}
+              {inlinePwSuccess ? (
+                <div
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    border: '1px solid var(--nx-success, #16a34a)',
+                    color: 'var(--nx-success, #15803d)',
+                    fontSize: 12.5,
+                  }}
+                >
+                  {inlinePwSuccess}
+                </div>
+              ) : null}
+
+              {inlinePwOpen ? (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <div className="nx-form-grid">
+                    <label className="nx-field">
+                      <span>Temporary Password *</span>
+                      <input
+                        type={inlineShowPw ? 'text' : 'password'}
+                        minLength={8}
+                        autoComplete="new-password"
+                        value={inlinePw}
+                        onChange={(e) => setInlinePw(e.target.value)}
+                        placeholder="Enter temporary password"
+                      />
+                    </label>
+                    <label className="nx-field">
+                      <span>Confirm Temporary Password *</span>
+                      <input
+                        type={inlineShowPw ? 'text' : 'password'}
+                        minLength={8}
+                        autoComplete="new-password"
+                        value={inlinePwConfirm}
+                        onChange={(e) => setInlinePwConfirm(e.target.value)}
+                        placeholder="Confirm temporary password"
+                      />
+                    </label>
+                  </div>
+                  <label className="nx-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={inlineShowPw}
+                      onChange={(e) => setInlineShowPw(e.target.checked)}
+                    />
+                    <span>Show passwords</span>
+                  </label>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      display: 'grid',
+                      gap: 3,
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      border: '1px solid var(--nx-border, #e5e7eb)',
+                    }}
+                  >
+                    <span className={inlinePwRules.minLength ? '' : 'nx-muted'}>
+                      {inlinePwRules.minLength ? '✓' : '○'} At least 8 characters
+                    </span>
+                    <span className={inlinePwRules.upper ? '' : 'nx-muted'}>
+                      {inlinePwRules.upper ? '✓' : '○'} One uppercase letter (A–Z)
+                    </span>
+                    <span className={inlinePwRules.lower ? '' : 'nx-muted'}>
+                      {inlinePwRules.lower ? '✓' : '○'} One lowercase letter (a–z)
+                    </span>
+                    <span className={inlinePwRules.digit ? '' : 'nx-muted'}>
+                      {inlinePwRules.digit ? '✓' : '○'} One number (0–9)
+                    </span>
+                    <span className={inlinePwRules.match ? '' : 'nx-muted'}>
+                      {inlinePwRules.match ? '✓' : '○'} Passwords match
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      className="nx-btn nx-btn-primary nx-btn-sm"
+                      disabled={inlinePwSaving || !inlinePwValid}
+                      onClick={handleSetInlineTempPassword}
+                    >
+                      {inlinePwSaving ? 'Setting Password...' : 'Set Password'}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="nx-modal-foot">
-            <button type="button" className="nx-btn" onClick={() => setModalOpen(false)}>
+            <button type="button" className="nx-btn" onClick={closeEditModal}>
               Cancel
             </button>
-            <button type="submit" className="nx-btn nx-btn-primary" disabled={submitting}>
+            <button type="submit" className="nx-btn nx-btn-primary" disabled={submitting || !assignableRoles.includes(form.role)}>
               {submitting ? 'Saving...' : editingUser ? 'Save Changes' : 'Create User'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(tempPwUser)}
+        onClose={closeTempPasswordModal}
+        title={tempPwUser ? `Set Temporary Password: ${tempPwUser.full_name}` : 'Set Temporary Password'}
+        subtitle={
+          tempPwUser
+            ? `${tempPwUser.email} — the user will be signed out of active sessions and required to set a new password on next login.`
+            : ''
+        }
+      >
+        <form onSubmit={handleSetTempPassword} className="nx-form" autoComplete="off">
+          {tempPwError ? <div className="nx-error-banner">{tempPwError}</div> : null}
+          <label className="nx-field">
+            <span>Temporary Password *</span>
+            <input
+              type={showTempPassword ? 'text' : 'password'}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={tempPassword}
+              onChange={(e) => setTempPassword(e.target.value)}
+              placeholder="Enter temporary password"
+            />
+          </label>
+          <label className="nx-field">
+            <span>Confirm Temporary Password *</span>
+            <input
+              type={showTempPassword ? 'text' : 'password'}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={tempPasswordConfirm}
+              onChange={(e) => setTempPasswordConfirm(e.target.value)}
+              placeholder="Confirm temporary password"
+            />
+          </label>
+          <label className="nx-checkbox">
+            <input
+              type="checkbox"
+              checked={showTempPassword}
+              onChange={(e) => setShowTempPassword(e.target.checked)}
+            />
+            <span>Show passwords</span>
+          </label>
+          <div
+            style={{
+              fontSize: 12.5,
+              display: 'grid',
+              gap: 4,
+              padding: '10px 12px',
+              borderRadius: 8,
+              border: '1px solid var(--nx-border, #e5e7eb)',
+            }}
+          >
+            <strong style={{ marginBottom: 2 }}>Password requirements</strong>
+            <span className={tempPwRules.minLength ? '' : 'nx-muted'}>
+              {tempPwRules.minLength ? '✓' : '○'} At least 8 characters
+            </span>
+            <span className={tempPwRules.upper ? '' : 'nx-muted'}>
+              {tempPwRules.upper ? '✓' : '○'} One uppercase letter (A–Z)
+            </span>
+            <span className={tempPwRules.lower ? '' : 'nx-muted'}>
+              {tempPwRules.lower ? '✓' : '○'} One lowercase letter (a–z)
+            </span>
+            <span className={tempPwRules.digit ? '' : 'nx-muted'}>
+              {tempPwRules.digit ? '✓' : '○'} One number (0–9)
+            </span>
+            <span className={tempPwRules.match ? '' : 'nx-muted'}>
+              {tempPwRules.match ? '✓' : '○'} Passwords match
+            </span>
+          </div>
+          <p className="nx-muted" style={{ fontSize: 12.5, margin: 0 }}>
+            For security, temporary passwords are hashed immediately and are never stored in logs or audit records.
+          </p>
+          <div className="nx-modal-foot">
+            <button type="button" className="nx-btn" onClick={closeTempPasswordModal} disabled={tempPwSaving}>
+              Cancel
+            </button>
+            <button type="submit" className="nx-btn nx-btn-primary" disabled={tempPwSaving || !tempPwValid}>
+              {tempPwSaving ? 'Saving...' : 'Set Temporary Password'}
             </button>
           </div>
         </form>
