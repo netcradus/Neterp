@@ -17,7 +17,12 @@ from netryx.customization.field_validation import build_validation_descriptor, v
 from netryx.customization.registry import ALLOWED_LINK_TARGETS, FORM_REGISTRY
 from netryx.customization.schema import get_base_field_map, get_form_entry
 from netryx.tenant_api.audit import record_admin_audit
-from netryx.tenant_api.guards import require_active_entitlement, require_tenant_admin, require_tenant_member
+from netryx.tenant_api.guards import (
+	require_active_entitlement,
+	require_doctype_permission,
+	require_module_access,
+	require_tenant_admin,
+)
 
 _FORM_CFG_DOCTYPE = "Netryx Form Customization"
 _VERSION_DOCTYPE = "Netryx Customization Version"
@@ -495,6 +500,17 @@ def _assert_can_deactivate(doctype: str, name: str) -> None:
 			)
 
 
+def _require_master_read(master_type: str) -> dict:
+	key = (master_type or "").strip().lower()
+	if key == "customer":
+		return require_module_access(("Masters", "Sales"), allow_sales_role=True)
+	if key in ("item", "warehouse"):
+		return require_module_access(("Masters", "Inventory"))
+	if key == "supplier":
+		return require_module_access(("Masters", "Purchasing"))
+	return require_module_access("Masters")
+
+
 @frappe.whitelist(methods=["GET"])
 def list_masters(
 	master_type: str,
@@ -504,21 +520,25 @@ def list_masters(
 	offset: int = 0,
 ) -> dict:
 	"""List Customer, Supplier, Item, or Warehouse records with search and pagination."""
-	ctx = require_tenant_member()
+	ctx = _require_master_read(master_type)
 	cfg = _cfg(master_type)
 	doctype = cfg["doctype"]
+	perms = require_doctype_permission(doctype, "read", ctx=ctx)
 
 	clean_limit = max(1, min(int(limit or 25), 100))
 	clean_offset = max(0, int(offset or 0))
 
 	filters: dict[str, Any] = {}
+	if ctx.get("role_mode") == "staff" and perms.get("if_owner"):
+		filters["owner"] = ctx["user"]
 	if status and status.strip():
 		filters["status"] = status.strip()
 
 	or_filters = None
 	clean_search = (search or "").strip()[:100]
 	if clean_search:
-		pat = f"%{clean_search}%"
+		escaped = clean_search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+		pat = f"%{escaped}%"
 		or_filters = [
 			[doctype, cfg["code_field"], "like", pat],
 			[doctype, cfg["name_field"], "like", pat],
@@ -544,20 +564,35 @@ def list_masters(
 		"master_type": master_type,
 		"rows": rows,
 		"total": total,
-		"can_edit": ctx["role_mode"] in ("admin", "super"),
+		"permissions": perms,
+		"can_edit": ctx["role_mode"] in ("admin", "super") or bool(perms.get("write") or perms.get("create")),
 	}
 
 
 @frappe.whitelist(methods=["GET"])
 def get_master(master_type: str, name: str) -> dict:
 	"""Fetch one master record by docname."""
-	require_tenant_member()
+	ctx = _require_master_read(master_type)
 	cfg = _cfg(master_type)
 	if not name or not frappe.db.exists(cfg["doctype"], name):
 		frappe.throw(_("{0} not found.").format(cfg["label"]), frappe.DoesNotExistError)
 	doc = frappe.get_doc(cfg["doctype"], name)
+	require_doctype_permission(cfg["doctype"], "read", ctx=ctx, owner=doc.owner)
 	policy = _get_active_customization_policy(cfg["doctype"])
 	return _serialize_master_doc(doc, _master_response_fields(cfg, policy))
+
+
+def _authorize_master_mutation(master_type: str, ptype: str, *, owner: str | None = None) -> dict:
+	"""Allow Admin/Super always; allow Staff only on Customer with module + live DocPerm."""
+	try:
+		ctx = require_tenant_admin()
+	except frappe.PermissionError as admin_err:
+		if (master_type or "").strip().lower() != "customer":
+			raise admin_err
+		ctx = require_module_access(("Masters", "Sales"), allow_sales_role=True)
+		require_doctype_permission("Netryx Customer", ptype, ctx=ctx, owner=owner)
+	require_active_entitlement(ctx, action=f"modify {master_type} master records")
+	return ctx
 
 
 @frappe.whitelist(methods=["POST"])
@@ -566,20 +601,26 @@ def save_master(
 	data: dict | str,
 	name: str | None = None,
 ) -> dict:
-	"""Create or update a Customer, Supplier, Item, or Warehouse record (Admin only)."""
-	ctx = require_tenant_admin()
-	require_active_entitlement(ctx, action=f"modify {master_type} master records")
+	"""Create or update a Customer, Supplier, Item, or Warehouse record."""
 	cfg = _cfg(master_type)
 	doctype = cfg["doctype"]
+	if name:
+		ctx = _authorize_master_mutation(master_type, "write")
+		if not frappe.db.exists(doctype, name):
+			frappe.throw(_("{0} not found.").format(cfg["label"]), frappe.DoesNotExistError)
+		doc = frappe.get_doc(doctype, name)
+		if ctx.get("role_mode") == "staff":
+			require_doctype_permission("Netryx Customer", "write", ctx=ctx, owner=doc.owner)
+	else:
+		_authorize_master_mutation(master_type, "create")
+		doc = None
+
 	payload = _parse_data(data)
 	policy = _get_active_customization_policy(doctype)
 	overrides = policy["overrides"]
 	custom_fields = policy["custom_fields"]
 
 	if name:
-		if not frappe.db.exists(doctype, name):
-			frappe.throw(_("{0} not found.").format(cfg["label"]), frappe.DoesNotExistError)
-		doc = frappe.get_doc(doctype, name)
 		prev_status = doc.get("status")
 		tracked_fields = set(cfg["editable_fields"]) | {cf["fieldname"] for cf in custom_fields}
 		prev_snapshot = {field: doc.get(field) for field in tracked_fields}
@@ -668,19 +709,20 @@ def save_master(
 
 @frappe.whitelist(methods=["POST"])
 def set_master_status(master_type: str, name: str, status: str) -> dict:
-	"""Change a master record's status (Admin only)."""
-	ctx = require_tenant_admin()
-	require_active_entitlement(ctx, action=f"change {master_type} status")
+	"""Change a master record's status (Admin always; Staff on Customer with Write perm)."""
+	ctx = _authorize_master_mutation(master_type, "write")
 	cfg = _cfg(master_type)
 	doctype = cfg["doctype"]
 
 	if not name or not frappe.db.exists(doctype, name):
 		frappe.throw(_("{0} not found.").format(cfg["label"]), frappe.DoesNotExistError)
+	doc = frappe.get_doc(doctype, name)
+	if ctx.get("role_mode") == "staff":
+		require_doctype_permission("Netryx Customer", "write", ctx=ctx, owner=doc.owner)
 	clean_status = (status or "").strip()
 	if clean_status not in cfg["allowed_statuses"]:
 		frappe.throw(_("Invalid status '{0}' for {1}.").format(clean_status, cfg["label"]))
 
-	doc = frappe.get_doc(doctype, name)
 	prev_status = doc.get("status")
 	if prev_status != "Inactive" and clean_status == "Inactive":
 		_assert_can_deactivate(doctype, name)
@@ -698,10 +740,36 @@ def set_master_status(master_type: str, name: str, status: str) -> dict:
 	return {"name": doc.name, "status": doc.status}
 
 
+@frappe.whitelist(methods=["POST"])
+def delete_master(master_type: str, name: str) -> dict:
+	"""Delete a master record when role Delete permission and integrity rules allow it."""
+	ctx = _authorize_master_mutation(master_type, "delete")
+	cfg = _cfg(master_type)
+	doctype = cfg["doctype"]
+	if not name or not frappe.db.exists(doctype, name):
+		frappe.throw(_("{0} not found.").format(cfg["label"]), frappe.DoesNotExistError)
+	doc = frappe.get_doc(doctype, name)
+	if ctx.get("role_mode") == "staff":
+		require_doctype_permission("Netryx Customer", "delete", ctx=ctx, owner=doc.owner)
+	_assert_can_deactivate(doctype, name)
+	code = doc.get(cfg["code_field"]) or doc.name
+	frappe.delete_doc(doctype, doc.name, ignore_permissions=True)
+	record_admin_audit(
+		"Masters",
+		f"{cfg['label']} Deleted",
+		f"Deleted {cfg['label']}: {code}",
+		target=name,
+		reference_doctype=doctype,
+		reference_name=name,
+	)
+	frappe.db.commit()
+	return {"deleted": name}
+
+
 @frappe.whitelist(methods=["GET"])
 def get_master_options() -> dict:
 	"""Return active Warehouses and stock-maintained Items for Inventory forms."""
-	require_tenant_member()
+	require_module_access(("Masters", "Inventory", "Purchasing", "Sales", "Reports"), allow_sales_role=True)
 	warehouses = frappe.get_all(
 		"Netryx Warehouse",
 		filters={"status": "Active"},

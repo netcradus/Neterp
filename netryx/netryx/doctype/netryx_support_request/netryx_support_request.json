@@ -1,0 +1,69 @@
+{
+  "doctype": "DocType",
+  "name": "Netryx Support Request",
+  "module": "Netryx",
+  "autoname": "format:SR-{#####}",
+  "engine": "InnoDB",
+  "custom": 0,
+  "istable": 0,
+  "fields": [
+    {
+      "fieldname": "tenant",
+      "label": "Tenant",
+      "fieldtype": "Link",
+      "options": "Netryx Tenant",
+      "reqd": 1
+    },
+    {
+      "fieldname": "subject",
+      "label": "Subject",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "description",
+      "label": "Description",
+      "fieldtype": "Text Editor",
+      "reqd": 1
+    },
+    {
+      "fieldname": "priority",
+      "label": "Priority",
+      "fieldtype": "Select",
+      "options": "Low\nMedium\nHigh\nCritical",
+      "default": "Medium"
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "options": "Open\nIn Progress\nResolved\nClosed",
+      "default": "Open",
+      "reqd": 1
+    },
+    {
+      "fieldname": "requester_email",
+      "label": "Requester Email",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "admin_reply",
+      "label": "Admin Reply",
+      "fieldtype": "Text Editor"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    }
+  ],
+  "sort_field": "creation",
+  "sort_order": "DESC",
+  "track_changes": 1
+}

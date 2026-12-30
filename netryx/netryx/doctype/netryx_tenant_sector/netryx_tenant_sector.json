@@ -1,0 +1,25 @@
+{
+ "doctype": "DocType",
+ "name": "Netryx Tenant Sector",
+ "module": "Netryx",
+ "istable": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "sector_name",
+  "enabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "sector_name",
+   "label": "Sector Name",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "enabled",
+   "label": "Enabled",
+   "fieldtype": "Check",
+   "default": "1"
+  }
+ ]
+}

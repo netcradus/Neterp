@@ -1,0 +1,102 @@
+{
+ "doctype": "DocType",
+ "name": "Netryx Plan",
+ "module": "Netryx",
+ "autoname": "field:plan_name",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "field_order": [
+  "plan_name",
+  "plan_code",
+  "description",
+  "subscription_plan",
+  "user_limit",
+  "storage_limit_gb",
+  "sector_limit",
+  "allow_chat",
+  "allow_custom_branding",
+  "enabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "plan_name",
+   "label": "Plan Name",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "plan_code",
+   "label": "Plan Code",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "description",
+   "label": "Description",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "subscription_plan",
+   "label": "ERPNext Subscription Plan",
+   "fieldtype": "Link",
+   "options": "Subscription Plan"
+  },
+  {
+   "fieldname": "user_limit",
+   "label": "User Limit",
+   "fieldtype": "Int",
+   "default": "3",
+   "reqd": 1
+  },
+  {
+   "fieldname": "storage_limit_gb",
+   "label": "Storage Limit (GB)",
+   "fieldtype": "Float",
+   "default": "2",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sector_limit",
+   "label": "Sector Limit",
+   "fieldtype": "Int",
+   "default": "1",
+   "reqd": 1
+  },
+  {
+   "fieldname": "allow_chat",
+   "label": "Allow Chat",
+   "fieldtype": "Check",
+   "default": "0"
+  },
+  {
+   "fieldname": "allow_custom_branding",
+   "label": "Allow Custom Branding",
+   "fieldtype": "Check",
+   "default": "0"
+  },
+  {
+   "fieldname": "enabled",
+   "label": "Enabled",
+   "fieldtype": "Check",
+   "default": "1"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}

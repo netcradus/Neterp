@@ -454,6 +454,8 @@ def _stages(request) -> list[dict]:
 
 
 def _lock(doctype: str, name: str) -> None:
+	if doctype not in ENGINE_DOCTYPES:
+		frappe.throw(_("Invalid workflow engine DocType lock target."), frappe.PermissionError)
 	frappe.db.sql(f"select name from `tab{doctype}` where name=%s for update", name)
 
 
@@ -582,7 +584,11 @@ def _apply_final_approval(request) -> None:
 		doc = frappe.get_doc(request.reference_doctype, request.reference_name)
 		doc.flags.netryx_approval_applied = True
 		doc.flags.ignore_permissions = True
-		if request.trigger_event == VALUE_CHANGE_TRIGGER and request.watch_field:
+		if request.reference_doctype == "ToDo":
+			doc.status = "Open"
+			doc.save(ignore_permissions=True)
+			log_event("Change Applied", request=request, comments="ToDo activated after approval")
+		elif request.trigger_event == VALUE_CHANGE_TRIGGER and request.watch_field:
 			doc.set(request.watch_field, request.proposed_value)
 			doc.save()
 			log_event("Change Applied", request=request, comments=f"{request.watch_field} = {request.proposed_value}")
@@ -610,7 +616,8 @@ def _finish(request, status: str, comment: str | None = None) -> None:
 	request.save(ignore_permissions=True)
 	_close_open_tasks(request, "Skipped" if status == REQUEST_APPROVED else "Cancelled")
 	log_event(status, request=request, previous_status=previous, new_status=status, comments=comment)
-	notify([request.requested_by], _("{0}: {1}").format(_describe(request), status), request)
+	reason_note = f" — Reason: {comment[:140]}" if (status == REQUEST_REJECTED and comment) else ""
+	notify([request.requested_by], _("{0}: {1}{2}").format(_describe(request), status, reason_note), request)
 	if status == REQUEST_APPROVED:
 		_apply_final_approval(request)
 

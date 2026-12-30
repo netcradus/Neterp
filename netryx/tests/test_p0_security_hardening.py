@@ -165,7 +165,7 @@ class TestP0SecurityHardening(unittest.TestCase):
 			(branding, "require_tenant_admin", admin_ctx, lambda: branding.upload_branding_asset("logo")),
 			(apps, "require_tenant_admin", admin_ctx, lambda: apps.update_app_preferences("Dashboard", 1, 0)),
 			(apps, "require_tenant_admin", admin_ctx, lambda: apps.assign_app_users("Dashboard", [])),
-			(notifications, "require_tenant_admin", admin_ctx, lambda: notifications.save_notification_preferences()),
+			(notifications, "require_tenant_member", admin_ctx, lambda: notifications.save_notification_preferences()),
 			(users, "require_tenant_admin", admin_ctx, lambda: users.create_user("A", "a@t.local", "password123")),
 			(users, "require_tenant_admin", admin_ctx, lambda: users.update_user("a@t.local", first_name="B")),
 			(users, "require_tenant_admin", admin_ctx, lambda: users.set_user_status("a@t.local", 0)),

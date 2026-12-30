@@ -1,6 +1,7 @@
 """Tenant Activity & Audit Log APIs (strictly scoped to tenant users and tenant records)."""
 
 import frappe
+from frappe import _
 
 from netryx.tenant_api.audit import AUDIT_SUBJECT_PREFIX, parse_audit_comment
 from netryx.tenant_api.activity_policy import tenant_visible_actor
@@ -18,6 +19,40 @@ ACTIVITY_CATEGORIES = (
 	"Authentication",
 	"Activity",
 )
+MAX_ACTIVITY_LIMIT = 100
+MAX_ACTIVITY_OFFSET = 1_000_000
+MAX_ACTIVITY_SEARCH_LEN = 120
+
+
+def _parse_bounded_int(value: object, default: int, label: str, minimum: int, maximum: int) -> int:
+	if value in (None, ""):
+		return default
+	if isinstance(value, (bool, float)):
+		frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	if isinstance(value, str):
+		stripped = value.strip()
+		if not stripped:
+			return default
+		try:
+			parsed = int(stripped)
+		except ValueError:
+			frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	elif isinstance(value, int):
+		parsed = value
+	else:
+		frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	return max(minimum, min(parsed, maximum))
+
+
+def _parse_optional_text(value: object, default: str, label: str, max_len: int | None = None) -> str:
+	if value is None:
+		return default
+	if not isinstance(value, str):
+		frappe.throw(_("{0} must be plain text.").format(label), frappe.ValidationError)
+	cleaned = value.strip()
+	if max_len is not None and len(cleaned) > max_len:
+		frappe.throw(_("{0} must be {1} characters or fewer.").format(label, max_len), frappe.ValidationError)
+	return cleaned or default
 
 
 @frappe.whitelist(methods=["GET"])
@@ -31,11 +66,11 @@ def get_activity_logs(
 	"""Return aggregated, tenant-scoped audit trail events across admin actions, workflows, auth, and users."""
 	require_tenant_admin()
 
-	clean_limit = max(1, min(int(limit or 40), 100))
-	clean_offset = max(0, int(offset or 0))
-	clean_category = (category or "All").strip()
-	clean_user = (user_filter or "").strip()
-	clean_search = (search or "").strip().lower()
+	clean_limit = _parse_bounded_int(limit, 40, "Limit", 1, MAX_ACTIVITY_LIMIT)
+	clean_offset = _parse_bounded_int(offset, 0, "Offset", 0, MAX_ACTIVITY_OFFSET)
+	clean_category = _parse_optional_text(category, "All", "Category", 60)
+	clean_user = _parse_optional_text(user_filter, "", "User filter", 140)
+	clean_search = _parse_optional_text(search, "", "Search filter", MAX_ACTIVITY_SEARCH_LEN).lower()
 
 	tenant_users = list_tenant_user_names(enabled_only=False)
 	tenant_user_set = set(tenant_users)

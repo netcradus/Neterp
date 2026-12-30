@@ -49,7 +49,10 @@ def record_admin_audit(
 			"content": json.dumps(payload),
 		}).insert(ignore_permissions=True)
 	except Exception:
-		pass
+		frappe.log_error(
+			frappe.get_traceback(),
+			f"Netryx Admin Audit Write Failed ({category}: {action})",
+		)
 	finally:
 		frappe.flags.netryx_audit_write = prev_flag
 

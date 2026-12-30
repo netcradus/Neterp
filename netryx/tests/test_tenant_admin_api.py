@@ -42,6 +42,24 @@ class TestTenantAdminAPIs(IntegrationTestCase):
 			self.assertIn("kpis", overview)
 			self.assertGreaterEqual(overview["kpis"]["total_users"], 2)
 			self.assertIn("subscription", overview)
+			expected_pending = sum(
+				frappe.db.count(doctype, filters)
+				for doctype, filters in (
+					("Netryx Approval Request", {"status": "Pending"}),
+					("Workflow Action", {"status": "Open"}),
+				)
+				if frappe.db.table_exists(doctype)
+			)
+			expected_active_workflows = sum(
+				frappe.db.count(doctype, filters)
+				for doctype, filters in (
+					("Netryx Workflow Definition", {"status": "Active"}),
+					("Workflow", {"is_active": 1}),
+				)
+				if frappe.db.table_exists(doctype)
+			)
+			self.assertEqual(overview["kpis"]["pending_approvals"], expected_pending)
+			self.assertEqual(overview["kpis"]["active_workflows"], expected_active_workflows)
 
 			sub = get_subscription()
 			self.assertIn("usage", sub)
@@ -63,6 +81,10 @@ class TestTenantAdminAPIs(IntegrationTestCase):
 			listing = list_users(search="priya.tenant@netryx.local")
 			self.assertEqual(len(listing["users"]), 1)
 			self.assertEqual(listing["users"][0]["modules"], ["Dashboard", "To Do"])
+			paged = list_users(role=ROLE_TENANT_STAFF, limit=1, offset=0)
+			self.assertLessEqual(len(paged["users"]), 1)
+			self.assertGreaterEqual(paged["total"], len(paged["users"]))
+			self.assertTrue(all(ROLE_TENANT_STAFF in row["roles"] for row in paged["users"]))
 
 			# Platform users must never appear in Tenant Admin user listing
 			all_listing = list_users(limit=100)

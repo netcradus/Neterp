@@ -95,9 +95,33 @@ def _parse(value, default=None):
 	return value
 
 
+def _escape_like(value: str) -> str:
+	return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _parse_paging_int(value: object, default: int, label: str, minimum: int, maximum: int) -> int:
+	if value in (None, ""):
+		return default
+	if isinstance(value, (bool, float)):
+		frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	if isinstance(value, str):
+		stripped = value.strip()
+		if not stripped:
+			return default
+		try:
+			parsed = int(stripped)
+		except ValueError:
+			frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	elif isinstance(value, int):
+		parsed = value
+	else:
+		frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	return max(minimum, min(parsed, maximum))
+
+
 def _paging(page, page_length) -> tuple[int, int, int]:
-	length = max(1, min(cint(page_length) or 20, MAX_PAGE_LENGTH))
-	page = max(1, cint(page) or 1)
+	length = _parse_paging_int(page_length, 20, "Page length", 1, MAX_PAGE_LENGTH)
+	page = _parse_paging_int(page, 1, "Page", 1, 10_000)
 	return page, length, (page - 1) * length
 
 
@@ -819,6 +843,32 @@ def get_approval_detail(name: str) -> dict:
 			}
 		)
 	my_task = _open_tasks_for(user).get(name)
+	todo_detail = None
+	if request.reference_doctype == "ToDo" and request.reference_name and frappe.db.exists("ToDo", request.reference_name):
+		from netryx.tenant_api.workspace import _split_todo_description
+
+		todo_doc = frappe.db.get_value(
+			"ToDo",
+			request.reference_name,
+			["name", "description", "priority", "date", "status", "owner", "allocated_to"],
+			as_dict=True,
+		)
+		if todo_doc:
+			subj, body = _split_todo_description(todo_doc.get("description"))
+			owner_names = _user_names([todo_doc.get("owner"), todo_doc.get("allocated_to")])
+			todo_detail = {
+				"name": todo_doc.get("name"),
+				"subject": subj or todo_doc.get("name"),
+				"description": body,
+				"priority": todo_doc.get("priority") or "Medium",
+				"due_date": str(todo_doc["date"]) if todo_doc.get("date") else "",
+				"status": todo_doc.get("status") or "",
+				"owner": todo_doc.get("owner") or "",
+				"owner_name": owner_names.get(todo_doc.get("owner"), todo_doc.get("owner") or ""),
+				"allocated_to": todo_doc.get("allocated_to") or "",
+				"allocated_to_name": owner_names.get(todo_doc.get("allocated_to"), todo_doc.get("allocated_to") or ""),
+			}
+
 	return {
 		"request": _request_row(request, {name: my_task} if my_task else {}, names)
 		| {
@@ -837,12 +887,16 @@ def get_approval_detail(name: str) -> dict:
 			for l in logs
 		],
 		"is_admin": ctx["role_mode"] != "staff",
+		"todo_detail": todo_detail,
 	}
 
 
 @frappe.whitelist(methods=["GET"])
 def get_delegate_candidates(task: str) -> dict:
 	ctx = require_tenant_member()
+	if not isinstance(task, str) or not task.strip():
+		frappe.throw(_("Approval task ID is required."), frappe.ValidationError)
+	task = task.strip()
 	if not frappe.db.exists(TASK_DOCTYPE, {"name": task, "assigned_to": ctx["user"], "status": TASK_OPEN}):
 		if ctx["role_mode"] == "staff":
 			frappe.throw(_("This approval task is not assigned to you."), frappe.PermissionError)
@@ -899,20 +953,78 @@ def get_workflow_history(
 	page: int = 1,
 	page_length: int = 25,
 ) -> dict:
-	require_tenant_admin()
+	ctx = require_tenant_admin()
+	is_super = isinstance(ctx, dict) and ctx.get("role_mode") == "super"
 	page, length, start = _paging(page, page_length)
+
+	clean_action = ""
+	if action is not None:
+		if not isinstance(action, str):
+			frappe.throw(_("Action filter must be plain text."), frappe.ValidationError)
+		clean_action = action.strip()
+		if len(clean_action) > 60:
+			frappe.throw(_("Action filter must be 60 characters or fewer."), frappe.ValidationError)
+
+	clean_doctype = ""
+	if document_type is not None:
+		if not isinstance(document_type, str):
+			frappe.throw(_("Document type filter must be plain text."), frappe.ValidationError)
+		clean_doctype = document_type.strip()
+		if len(clean_doctype) > 140:
+			frappe.throw(_("Document type filter must be 140 characters or fewer."), frappe.ValidationError)
+
+	parsed_from = None
+	if from_date not in (None, ""):
+		if not isinstance(from_date, str):
+			frappe.throw(_("Invalid from_date value."), frappe.ValidationError)
+		try:
+			parsed_from = getdate(from_date)
+		except Exception:
+			frappe.throw(_("Invalid from_date value."), frappe.ValidationError)
+
+	parsed_to = None
+	if to_date not in (None, ""):
+		if not isinstance(to_date, str):
+			frappe.throw(_("Invalid to_date value."), frappe.ValidationError)
+		try:
+			parsed_to = getdate(to_date)
+		except Exception:
+			frappe.throw(_("Invalid to_date value."), frappe.ValidationError)
+
+	if parsed_from and parsed_to and parsed_from > parsed_to:
+		frappe.throw(_("From date cannot be after to date."), frappe.ValidationError)
+
+	clean_search = ""
+	if search is not None:
+		if not isinstance(search, str):
+			frappe.throw(_("Search filter must be plain text."), frappe.ValidationError)
+		clean_search = search.strip()
+		if len(clean_search) > 120:
+			frappe.throw(_("Search filter must be 120 characters or fewer."), frappe.ValidationError)
+
+	tenant_users: list[str] | None = None
+	tenant_user_set: set[str] | None = None
+	if not is_super:
+		tenant_users = list_tenant_user_names(enabled_only=False)
+		tenant_user_set = set(tenant_users)
+		if not tenant_users:
+			return {"rows": [], "total": 0, "page": page, "page_length": length, "actions": []}
+
 	filters: list = []
-	if action:
-		filters.append([LOG_DOCTYPE, "action", "=", action])
-	if document_type:
-		filters.append([LOG_DOCTYPE, "reference_doctype", "=", document_type])
-	if from_date:
-		filters.append([LOG_DOCTYPE, "creation", ">=", f"{getdate(from_date)} 00:00:00"])
-	if to_date:
-		filters.append([LOG_DOCTYPE, "creation", "<=", f"{getdate(to_date)} 23:59:59"])
+	if tenant_users is not None:
+		filters.append([LOG_DOCTYPE, "actor", "in", tenant_users])
+	if clean_action:
+		filters.append([LOG_DOCTYPE, "action", "=", clean_action])
+	if clean_doctype:
+		filters.append([LOG_DOCTYPE, "reference_doctype", "=", clean_doctype])
+	if parsed_from:
+		filters.append([LOG_DOCTYPE, "creation", ">=", f"{parsed_from} 00:00:00"])
+	if parsed_to:
+		filters.append([LOG_DOCTYPE, "creation", "<=", f"{parsed_to} 23:59:59"])
+
 	or_filters = None
-	if search and search.strip():
-		term = f"%{search.strip()}%"
+	if clean_search:
+		term = f"%{_escape_like(clean_search)}%"
 		or_filters = {
 			"reference_name": ["like", term],
 			"workflow_name": ["like", term],
@@ -920,7 +1032,15 @@ def get_workflow_history(
 			"comments": ["like", term],
 			"actor": ["like", term],
 		}
-	total = len(frappe.get_all(LOG_DOCTYPE, filters=filters, or_filters=or_filters, pluck="name"))
+
+	count_rows = frappe.get_all(
+		LOG_DOCTYPE,
+		filters=filters,
+		or_filters=or_filters,
+		fields=[{"COUNT": "name", "as": "total"}],
+		limit_page_length=1,
+	)
+	total = cint(count_rows[0].get("total")) if count_rows else 0
 	rows = frappe.get_all(
 		LOG_DOCTYPE,
 		filters=filters,
@@ -931,14 +1051,30 @@ def get_workflow_history(
 		start=start,
 		page_length=length,
 	)
-	names = _user_names([r.actor for r in rows] + [r.target_user for r in rows])
-	actions = frappe.get_all(LOG_DOCTYPE, pluck="action", distinct=True, order_by="action asc")
+	if tenant_user_set is not None:
+		rows = [r for r in rows if r.actor in tenant_user_set]
+	visible_target_users = [
+		r.target_user
+		for r in rows
+		if r.target_user and (tenant_user_set is None or r.target_user in tenant_user_set)
+	]
+	names = _user_names([r.actor for r in rows] + visible_target_users)
+	action_filters = [[LOG_DOCTYPE, "actor", "in", tenant_users]] if tenant_users is not None else []
+	actions = frappe.get_all(LOG_DOCTYPE, filters=action_filters, pluck="action", distinct=True, order_by="action asc")
+	serialized_rows = []
+	for r in rows:
+		target_visible = bool(
+			r.target_user and (tenant_user_set is None or r.target_user in tenant_user_set)
+		)
+		serialized_rows.append({
+			**r,
+			"creation": _ts(r.creation),
+			"actor_name": names.get(r.actor, r.actor),
+			"target_user": r.target_user if target_visible else None,
+			"target_user_name": names.get(r.target_user, r.target_user) if target_visible else None,
+		})
 	return {
-		"rows": [
-			{**r, "creation": _ts(r.creation), "actor_name": names.get(r.actor, r.actor),
-			 "target_user_name": names.get(r.target_user, r.target_user)}
-			for r in rows
-		],
+		"rows": serialized_rows,
 		"total": total,
 		"page": page,
 		"page_length": length,

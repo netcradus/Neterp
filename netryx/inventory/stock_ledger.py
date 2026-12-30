@@ -63,7 +63,8 @@ def get_stock_balances(
 		conditions.append("sle.warehouse = %s")
 		params.append(warehouse)
 	if search and search.strip():
-		pat = f"%{search.strip()}%"
+		clean_search = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+		pat = f"%{clean_search}%"
 		conditions.append("(it.item_code LIKE %s OR it.item_name LIKE %s OR wh.warehouse_code LIKE %s OR wh.warehouse_name LIKE %s)")
 		params.extend([pat, pat, pat, pat])
 

@@ -9,11 +9,31 @@ from frappe.utils import cint, flt, today
 
 from netryx.inventory import stock_ledger
 from netryx.tenant_api.audit import record_admin_audit
-from netryx.tenant_api.guards import require_active_entitlement, require_tenant_admin, require_tenant_member
+from netryx.tenant_api.guards import require_active_entitlement, require_module_access, require_tenant_admin
 
 TRANSFER_DOCTYPE = "Netryx Stock Transfer"
 ADJUSTMENT_DOCTYPE = "Netryx Stock Adjustment"
 SLE_DOCTYPE = "Netryx Stock Ledger Entry"
+
+
+def _parse_page_int(value: object, default: int, label: str, minimum: int, maximum: int) -> int:
+	if value in (None, ""):
+		return default
+	if isinstance(value, (bool, float)):
+		frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	if isinstance(value, str):
+		stripped = value.strip()
+		if not stripped:
+			return default
+		try:
+			parsed = int(stripped)
+		except ValueError:
+			frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	elif isinstance(value, int):
+		parsed = value
+	else:
+		frappe.throw(_("{0} must be a whole number.").format(label), frappe.ValidationError)
+	return max(minimum, min(parsed, maximum))
 
 
 def _parse_items(items: list[dict] | str | None) -> list[dict]:
@@ -46,7 +66,7 @@ def get_stock_balances(
 	search: str | None = None,
 ) -> dict:
 	"""Return live stock balances derived exclusively from Stock Ledger Entries."""
-	ctx = require_tenant_member()
+	ctx = require_module_access("Inventory")
 	rows = stock_ledger.get_stock_balances(
 		item=(item or "").strip() or None,
 		warehouse=(warehouse or "").strip() or None,
@@ -73,9 +93,9 @@ def get_stock_ledger(
 	offset: int = 0,
 ) -> dict:
 	"""Return paginated immutable Stock Ledger Entries with filters."""
-	require_tenant_member()
-	clean_limit = max(1, min(int(limit or 40), 100))
-	clean_offset = max(0, int(offset or 0))
+	require_module_access("Inventory")
+	clean_limit = _parse_page_int(limit, 40, "Limit", 1, 100)
+	clean_offset = _parse_page_int(offset, 0, "Offset", 0, 1_000_000)
 
 	filters: dict[str, Any] = {}
 	if item and item.strip():
@@ -101,14 +121,24 @@ def get_stock_ledger(
 		limit_start=clean_offset,
 		limit_page_length=clean_limit,
 	)
+	row_items = sorted({r["item"] for r in rows if r.get("item")})
+	row_whs = sorted({r["warehouse"] for r in rows if r.get("warehouse")})
 	item_codes = {
 		r.name: r.item_code
-		for r in frappe.get_all("Netryx Item", pluck=None, fields=["name", "item_code"])
-	} if rows else {}
+		for r in frappe.get_all(
+			"Netryx Item",
+			filters={"name": ["in", row_items]},
+			fields=["name", "item_code"],
+		)
+	} if row_items else {}
 	wh_codes = {
 		r.name: r.warehouse_code
-		for r in frappe.get_all("Netryx Warehouse", fields=["name", "warehouse_code"])
-	} if rows else {}
+		for r in frappe.get_all(
+			"Netryx Warehouse",
+			filters={"name": ["in", row_whs]},
+			fields=["name", "warehouse_code"],
+		)
+	} if row_whs else {}
 
 	for r in rows:
 		r["posting_datetime"] = str(r["posting_datetime"])
@@ -126,9 +156,9 @@ def list_stock_transfers(
 	offset: int = 0,
 ) -> dict:
 	"""List Stock Transfers with child item summaries."""
-	ctx = require_tenant_member()
-	clean_limit = max(1, min(int(limit or 25), 100))
-	clean_offset = max(0, int(offset or 0))
+	ctx = require_module_access("Inventory")
+	clean_limit = _parse_page_int(limit, 25, "Limit", 1, 100)
+	clean_offset = _parse_page_int(offset, 0, "Offset", 0, 1_000_000)
 	filters: dict[str, Any] = {}
 	if status and status.strip():
 		filters["status"] = status.strip()
@@ -260,9 +290,9 @@ def list_stock_adjustments(
 	offset: int = 0,
 ) -> dict:
 	"""List Stock Adjustments with filters and pagination."""
-	ctx = require_tenant_member()
-	clean_limit = max(1, min(int(limit or 25), 100))
-	clean_offset = max(0, int(offset or 0))
+	ctx = require_module_access("Inventory")
+	clean_limit = _parse_page_int(limit, 25, "Limit", 1, 100)
+	clean_offset = _parse_page_int(offset, 0, "Offset", 0, 1_000_000)
 	filters: dict[str, Any] = {}
 	if status and status.strip():
 		filters["status"] = status.strip()

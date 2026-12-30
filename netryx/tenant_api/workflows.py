@@ -1,8 +1,12 @@
-"""Tenant Workflow Management APIs backed by Frappe Workflow & Workflow Action."""
+"""Legacy Tenant Workflow APIs backed by Frappe Workflow & Workflow Action.
+
+DEPRECATED: New Tenant Admin UI uses ``netryx.tenant_api.workflow_center`` exclusively.
+Kept for backwards compatibility with existing callers/tests.
+"""
 
 import frappe
 from frappe import _
-from frappe.model.workflow import apply_workflow
+from frappe.model.workflow import apply_workflow, get_transitions
 
 from netryx.tenant_api.guards import (
 	ASSIGNABLE_TENANT_ROLES,
@@ -201,6 +205,38 @@ def get_workflows() -> dict:
 	}
 
 
+def _validate_name(value: object, label: str, max_len: int = 140) -> str:
+	if not isinstance(value, str):
+		frappe.throw(_("{0} must be plain text.").format(label), frappe.ValidationError)
+	clean = value.strip()
+	if not clean:
+		frappe.throw(_("{0} is required.").format(label), frappe.ValidationError)
+	if len(clean) > max_len:
+		frappe.throw(_("{0} must be {1} characters or fewer.").format(label, max_len), frappe.ValidationError)
+	return clean
+
+
+def _parse_binary_flag(value: object, label: str, *, allow_bool: bool = True) -> int:
+	if isinstance(value, bool):
+		if allow_bool:
+			return 1 if value else 0
+		frappe.throw(_("Invalid {0} value.").format(label), frappe.ValidationError)
+	if isinstance(value, int) and value in (0, 1):
+		return value
+	if isinstance(value, str) and value.strip() in ("0", "1"):
+		return int(value.strip())
+	frappe.throw(_("Invalid {0} value.").format(label), frappe.ValidationError)
+
+
+def _validate_role_field(value: object, label: str, default: str = ROLE_TENANT_ADMIN) -> str:
+	if value is None:
+		return validate_assignable_roles([default])[0]
+	if not isinstance(value, str):
+		frappe.throw(_("{0} must be plain text.").format(label), frappe.ValidationError)
+	role_name = value.strip() or default
+	return validate_assignable_roles([role_name])[0]
+
+
 @frappe.whitelist(methods=["POST"])
 def save_workflow(
 	workflow_name: str,
@@ -215,11 +251,15 @@ def save_workflow(
 	ctx = require_tenant_admin()
 	require_active_entitlement(ctx, action="save workflows")
 
-	workflow_name = (workflow_name or "").strip()
-	document_type = (document_type or "").strip()
-
-	if not workflow_name:
-		frappe.throw(_("Workflow name is required."))
+	workflow_name = _validate_name(workflow_name, "Workflow name")
+	document_type = _validate_name(document_type, "Document type")
+	active_flag = _parse_binary_flag(is_active, "is_active")
+	email_alert_flag = _parse_binary_flag(send_email_alert, "send_email_alert")
+	clean_existing_name = (
+		_validate_name(existing_name, "Existing workflow name")
+		if existing_name is not None
+		else None
+	)
 
 	allowed_doctypes = _available_workflow_doctypes()
 	if document_type not in allowed_doctypes:
@@ -228,13 +268,74 @@ def save_workflow(
 			frappe.PermissionError,
 		)
 
-	if not states or not transitions:
-		frappe.throw(_("At least one approval stage and one transition rule are required."))
+	if not isinstance(states, list) or not isinstance(transitions, list) or not states or not transitions:
+		frappe.throw(_("At least one approval stage and one transition rule are required."), frappe.ValidationError)
 
-	if existing_name:
-		if not frappe.db.exists("Workflow", existing_name):
+	# Pre-validate ALL states and transitions BEFORE any DDL (_ensure_workflow_state_field)
+	# or master inserts (_ensure_workflow_state / _ensure_workflow_action) so invalid
+	# payloads can never commit partial schema or master changes.
+	validated_states: list[dict] = []
+	seen_states: dict[str, str] = {}
+	for s in states:
+		if not isinstance(s, dict):
+			frappe.throw(_("Each workflow stage must be an object."), frappe.ValidationError)
+		state_name = _validate_name(s.get("state"), "Workflow state name")
+		state_key = state_name.casefold()
+		if state_key in seen_states:
+			frappe.throw(
+				_("Duplicate workflow state: {0}.").format(state_name),
+				frappe.ValidationError,
+			)
+		doc_status = str(s.get("doc_status") if s.get("doc_status") is not None else "0").strip()
+		if doc_status not in ("0", "1", "2"):
+			frappe.throw(_("Invalid doc_status for workflow stage."), frappe.ValidationError)
+		allow_edit = _validate_role_field(s.get("allow_edit"), "Workflow state allow_edit role")
+		seen_states[state_key] = state_name
+		validated_states.append({
+			"state": state_name,
+			"doc_status": doc_status,
+			"allow_edit": allow_edit,
+		})
+
+	validated_transitions: list[dict] = []
+	seen_transitions: set[tuple[str, str]] = set()
+	for t in transitions:
+		if not isinstance(t, dict):
+			frappe.throw(_("Each workflow transition must be an object."), frappe.ValidationError)
+		from_state = _validate_name(t.get("state"), "Transition source state")
+		action_name = _validate_name(t.get("action"), "Workflow action name")
+		next_state = _validate_name(t.get("next_state"), "Transition next state")
+		if from_state.casefold() not in seen_states:
+			frappe.throw(
+				_("Transition source state {0} is not defined in workflow states.").format(from_state),
+				frappe.ValidationError,
+			)
+		if next_state.casefold() not in seen_states:
+			frappe.throw(
+				_("Transition next state {0} is not defined in workflow states.").format(next_state),
+				frappe.ValidationError,
+			)
+		transition_key = (from_state.casefold(), action_name.casefold())
+		if transition_key in seen_transitions:
+			frappe.throw(
+				_("Duplicate workflow transition for state {0} and action {1}.").format(from_state, action_name),
+				frappe.ValidationError,
+			)
+		allowed_role = _validate_role_field(t.get("allowed"), "Transition allowed role")
+		allow_self = _parse_binary_flag(t.get("allow_self_approval", 0), "allow_self_approval")
+		seen_transitions.add(transition_key)
+		validated_transitions.append({
+			"state": seen_states[from_state.casefold()],
+			"action": action_name,
+			"next_state": seen_states[next_state.casefold()],
+			"allowed": allowed_role,
+			"allow_self_approval": allow_self,
+		})
+
+	if clean_existing_name is not None:
+		if not frappe.db.exists("Workflow", clean_existing_name):
 			frappe.throw(_("Workflow not found."), frappe.DoesNotExistError)
-		doc = frappe.get_doc("Workflow", existing_name)
+		doc = frappe.get_doc("Workflow", clean_existing_name)
 		if doc.document_type not in allowed_doctypes:
 			frappe.throw(_("Platform workflows cannot be modified."), frappe.PermissionError)
 	else:
@@ -247,32 +348,30 @@ def save_workflow(
 	_ensure_workflow_state_field(document_type, state_field)
 
 	doc.document_type = document_type
-	doc.is_active = 1 if int(is_active) else 0
-	doc.send_email_alert = 1 if int(send_email_alert) else 0
+	doc.is_active = active_flag
+	doc.send_email_alert = email_alert_flag
 	doc.workflow_state_field = doc.workflow_state_field or "workflow_state"
 
 	doc.states = []
-	for s in states:
-		state_name = _ensure_workflow_state(s.get("state"))
-		allow_edit = validate_assignable_roles([s.get("allow_edit") or ROLE_TENANT_ADMIN])[0]
+	for s in validated_states:
+		state_name = _ensure_workflow_state(s["state"])
 		doc.append("states", {
 			"state": state_name,
-			"doc_status": str(s.get("doc_status") or "0"),
-			"allow_edit": allow_edit,
+			"doc_status": s["doc_status"],
+			"allow_edit": s["allow_edit"],
 		})
 
 	doc.transitions = []
-	for t in transitions:
-		from_state = _ensure_workflow_state(t.get("state"))
-		action_name = _ensure_workflow_action(t.get("action"))
-		next_state = _ensure_workflow_state(t.get("next_state"))
-		allowed_role = validate_assignable_roles([t.get("allowed") or ROLE_TENANT_ADMIN])[0]
+	for t in validated_transitions:
+		from_state = _ensure_workflow_state(t["state"])
+		action_name = _ensure_workflow_action(t["action"])
+		next_state = _ensure_workflow_state(t["next_state"])
 		doc.append("transitions", {
 			"state": from_state,
 			"action": action_name,
 			"next_state": next_state,
-			"allowed": allowed_role,
-			"allow_self_approval": 1 if int(t.get("allow_self_approval", 1)) else 0,
+			"allowed": t["allowed"],
+			"allow_self_approval": t["allow_self_approval"],
 		})
 
 	doc.save(ignore_permissions=True)
@@ -292,6 +391,9 @@ def toggle_workflow(workflow_name: str, is_active: int) -> dict:
 	ctx = require_tenant_admin()
 	require_active_entitlement(ctx, action="toggle workflows")
 
+	workflow_name = _validate_name(workflow_name, "Workflow name")
+	active_flag = _parse_binary_flag(is_active, "is_active", allow_bool=False)
+
 	if not frappe.db.exists("Workflow", workflow_name):
 		frappe.throw(_("Workflow not found."), frappe.DoesNotExistError)
 
@@ -299,7 +401,7 @@ def toggle_workflow(workflow_name: str, is_active: int) -> dict:
 	if doc.document_type not in _available_workflow_doctypes():
 		frappe.throw(_("Platform workflows cannot be modified."), frappe.PermissionError)
 
-	doc.is_active = 1 if int(is_active) else 0
+	doc.is_active = active_flag
 	doc.save(ignore_permissions=True)
 	frappe.db.commit()
 
@@ -323,7 +425,16 @@ def perform_workflow_action(action_name: str, action: str) -> dict:
 		frappe.throw(_("Action not permitted on platform records."), frappe.PermissionError)
 
 	ref_doc = frappe.get_doc(wa.reference_doctype, wa.reference_name)
-	apply_workflow(ref_doc, action)
+	clean_action = (action or "").strip()
+	allowed_actions = {t.get("action") for t in (get_transitions(ref_doc) or []) if t.get("action")}
+	if not clean_action or clean_action not in allowed_actions:
+		frappe.throw(
+			_("Action '{0}' is not allowed for {1} {2}.").format(
+				clean_action or "empty", wa.reference_doctype, wa.reference_name
+			),
+			frappe.PermissionError,
+		)
+	apply_workflow(ref_doc, clean_action)
 	frappe.db.commit()
 
-	return {"success": True, "reference_name": wa.reference_name, "action": action}
+	return {"success": True, "reference_name": wa.reference_name, "action": clean_action}
